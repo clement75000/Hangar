@@ -29,8 +29,11 @@ export const connectionSchema = z.object({
   repo: repoSchema,
   /** GitHub's number for the repository, pinned when it is first reached. */
   repoId: z.number().int().positive().optional(),
-  /** hangar.json as last read from the repository. */
-  manifest: manifestSchema.optional(),
+  /**
+   * hangar.json as last read from the repository. One that a newer Hangar no longer accepts is
+   * dropped alone and read again, never the settings around it.
+   */
+  manifest: manifestSchema.optional().catch(undefined),
   channel: channelSchema.default('stable'),
   port: z.number().int().min(1024).max(65_535).optional(),
   /** Chosen folders, by the id hangar.json gives them. */

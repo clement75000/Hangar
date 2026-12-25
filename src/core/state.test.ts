@@ -25,6 +25,20 @@ it('starts with Sim Pilot and Flight Studio, and keeps an empty list empty', () 
   expect(repos('{"connections":[{"repo":"../.."}]}')).toEqual(first);
 });
 
+it('drops a stored hangar.json it no longer accepts, and nothing else', () => {
+  const connection = {
+    repo: 'o/r',
+    repoId: 5,
+    manifest: { schema: 0 },
+    installFolder: 'D:/apps/r',
+  };
+  const raw = JSON.stringify({ autoUpdate: false, connections: [connection] });
+  const settings = parseStored(settingsSchema, raw, settingsSchema.parse({}));
+  expect(settings.autoUpdate).toBe(false);
+  expect(settings.connections[0]).toMatchObject({ repoId: 5, installFolder: 'D:/apps/r' });
+  expect(settings.connections[0]?.manifest).toBeUndefined();
+});
+
 it('gives each repository a folder of its own', () => {
   expect(keyOf('Clement75000/Sim-Pilot')).toBe('clement75000--sim-pilot');
   const paths = hangarPaths('/h');
