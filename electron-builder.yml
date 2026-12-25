@@ -1,0 +1,30 @@
+appId: com.clement75000.hangar
+productName: Hangar
+copyright: clement75000
+directories:
+  output: release
+files:
+  - dist/**/*
+  - '!dist/THIRD-PARTY-LICENSES.txt'
+  - '!dist/**/*.map'
+  - package.json
+# Licences next to Hangar.exe (Electron adds LICENSE.electron.txt and LICENSES.chromium.html).
+extraFiles:
+  - from: assets/hangar.ico
+    to: resources/hangar.ico
+  - LICENSE
+  - THIRD-PARTY-NOTICES.md
+  - from: dist/THIRD-PARTY-LICENSES.txt
+    to: THIRD-PARTY-LICENSES.txt
+# Hangar is not code-signed. Smart App Control lets unsigned files through only when
+# Microsoft already knows them, so Hangar.exe must stay byte-for-byte Electron's official
+# electron.exe (only renamed): no icon or version info written into it (signAndEditExecutable)
+# and no asar archive, whose integrity hash would also be written into it.
+asar: false
+win:
+  signAndEditExecutable: false
+  target:
+    - target: zip
+      arch: [x64]
+  # A setup .exe would be an unsigned, unknown file and blocked, hence a zip.
+  artifactName: hangar-${version}-win-x64.${ext}

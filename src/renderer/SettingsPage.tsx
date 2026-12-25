@@ -1,0 +1,186 @@
+import { useState } from 'react';
+import type { HangarStatus, TokenStatus } from '../shared/ipc.ts';
+import { TOKEN_URL } from '../shared/links.ts';
+import { send } from './App.tsx';
+import { Changes } from './Changes.tsx';
+
+export function SettingsPage({ status }: { status: HangarStatus }) {
+  return (
+    <div className="stack">
+      <h1>Settings</h1>
+      <TokenPart token={status.token} />
+      <HangarPart status={status} />
+    </div>
+  );
+}
+
+function tokenState({ saved, rejected, expires }: TokenStatus) {
+  if (!saved) return <p>No token is saved. Hangar can read public repositories only.</p>;
+  if (rejected) {
+    return (
+      <p className="bad">
+        GitHub refuses this token: it has expired or was deleted. Save a new one.
+      </p>
+    );
+  }
+  if (!expires) return <p className="good">A token is saved.</p>;
+  const days = Math.ceil((new Date(expires).getTime() - Date.now()) / 86_400_000);
+  const date = new Date(expires).toLocaleDateString(undefined, { dateStyle: 'long' });
+  return days <= 14 ? (
+    <p className="bad">
+      The token ends on {date}. Make a new one before then: your apps keep working, updates stop.
+    </p>
+  ) : (
+    <p className="good">A token is saved. It ends on {date}.</p>
+  );
+}
+
+function TokenPart({ token }: { token: TokenStatus }) {
+  const [typed, setTyped] = useState('');
+  return (
+    <section className="part stack">
+      <h2>GitHub access</h2>
+      {tokenState(token)}
+      {token.broad && (
+        <p className="note">
+          This is a classic token: it can change every repository you have. A fine-grained token can
+          be limited to reading the ones Hangar needs.
+        </p>
+      )}
+      <form
+        className="row"
+        onSubmit={(event) => {
+          event.preventDefault();
+          send({ do: 'set-token', token: typed });
+          setTyped('');
+        }}
+      >
+        <input
+          className="grow"
+          type="password"
+          value={typed}
+          autoComplete="off"
+          placeholder="github_pat_"
+          aria-label="GitHub token"
+          onChange={(event) => {
+            setTyped(event.target.value);
+          }}
+        />
+        <button className="btn" disabled={typed.trim() === ''}>
+          {token.saved ? 'Replace the token' : 'Save the token'}
+        </button>
+        {token.saved && (
+          <button
+            type="button"
+            className="btn danger"
+            onClick={() => {
+              send({ do: 'set-token', token: null });
+            }}
+          >
+            Remove it
+          </button>
+        )}
+      </form>
+      <details open={!token.saved}>
+        <summary>How to make the token</summary>
+        <ol>
+          <li>
+            Open{' '}
+            <button
+              type="button"
+              className="link"
+              onClick={() => {
+                send({ do: 'open-web', url: TOKEN_URL });
+              }}
+            >
+              GitHub’s new fine-grained token page
+            </button>
+            . Name it Hangar and give it an end date.
+          </li>
+          <li>
+            Under Repository access, choose <b>Only select repositories</b>: Hangar, and each
+            private repository you connect.
+          </li>
+          <li>
+            Under Permissions, add <b>Contents</b> and leave it on <b>Read-only</b>. Nothing else.
+          </li>
+          <li>Generate it, copy it, and paste it here.</li>
+        </ol>
+      </details>
+      <p className="quiet">
+        It is encrypted for your Windows account, never shown again, and sent only to GitHub.
+      </p>
+    </section>
+  );
+}
+
+function HangarPart({ status }: { status: HangarStatus }) {
+  const { selfUpdate, version } = status;
+  const words = {
+    unsupported: `Version ${version}, run from its source code: it can’t update itself.`,
+    idle: `Version ${version}.`,
+    failed: `Version ${version}.`,
+    checking: 'Looking for a new version',
+    'up-to-date': `Version ${version} is the newest.`,
+    available: `Version ${selfUpdate.version ?? ''} is out. You have ${version}.`,
+    downloading: `Downloading version ${selfUpdate.version ?? ''}`,
+    ready: status.autoUpdate
+      ? `Version ${selfUpdate.version ?? ''} is ready. It installs when you close Hangar.`
+      : `Version ${selfUpdate.version ?? ''} is ready to install.`,
+  }[selfUpdate.state];
+  const waiting = selfUpdate.state === 'available' || selfUpdate.state === 'ready';
+  return (
+    <section className="part stack">
+      <h2>Hangar</h2>
+      <p role="status">{words}</p>
+      {selfUpdate.state === 'downloading' && (
+        <progress value={selfUpdate.progress ?? 0} max={1} aria-label={words} />
+      )}
+      {selfUpdate.error && <p className="note wrong">{selfUpdate.error}</p>}
+      {selfUpdate.changelog && <Changes changelog={selfUpdate.changelog} />}
+      <div className="row">
+        {waiting && (
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              send({ do: 'restart-hangar' });
+            }}
+          >
+            Update and restart
+          </button>
+        )}
+        <button
+          type="button"
+          className="btn"
+          disabled={selfUpdate.state === 'checking' || selfUpdate.state === 'unsupported'}
+          onClick={() => {
+            send({ do: 'check-hangar' });
+          }}
+        >
+          Check for updates
+        </button>
+      </div>
+      <label className="pick">
+        <input
+          type="checkbox"
+          checked={status.autoUpdate}
+          onChange={(event) => {
+            send({ do: 'set-auto-update', on: event.target.checked });
+          }}
+        />
+        Update Hangar when I close it
+      </label>
+      <label className="pick">
+        <input
+          type="checkbox"
+          checked={status.openAtLogin}
+          onChange={(event) => {
+            send({ do: 'set-open-at-login', on: event.target.checked });
+          }}
+        />
+        Open Hangar when Windows starts
+      </label>
+    </section>
+  );
+}
