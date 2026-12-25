@@ -1,0 +1,62 @@
+# Every push to main publishes a release, which installed copies of Hangar then update to.
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# One at a time, so two pushes never pick the same version.
+concurrency:
+  group: release
+
+jobs:
+  check:
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: check
+    runs-on: windows-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: node node_modules/electron/install.js
+
+      # package.json's version when it is new, else the newest release's with its last number raised.
+      - name: Pick the version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tags = gh api "repos/$env:GITHUB_REPOSITORY/git/matching-refs/tags/v" --paginate `
+            --jq '.[].ref | ltrimstr("refs/tags/")'
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $version = "$tags" | node scripts/next-version.ts
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "HANGAR_VERSION=$version" >> $env:GITHUB_ENV
+          Write-Output "Version $version"
+
+      - run: pnpm dist
+      - run: pnpm e2e:packaged
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$env:HANGAR_VERSION" "release/hangar-$env:HANGAR_VERSION-win-x64.zip" `
+            --target $env:GITHUB_SHA --title "Hangar $env:HANGAR_VERSION" --latest `
+            --notes 'Unzip into a folder of its own, for example %LOCALAPPDATA%\Programs\Hangar, and run Hangar.exe. It adds itself to the Start menu.'

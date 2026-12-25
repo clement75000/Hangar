@@ -1,0 +1,514 @@
+import { useRef, useState } from 'react';
+import type { Build } from '../core/releases.ts';
+import type { AppStatus } from '../shared/ipc.ts';
+import { hasUpdate, initials, send } from './App.tsx';
+import { Changes } from './Changes.tsx';
+import { DevicesPart } from './DevicesPart.tsx';
+
+const megabytes = (bytes: number) => `${(bytes / 1e6).toFixed(0)} MB`;
+const describe = (build: Build) =>
+  `${build.version}, ${new Date(build.builtAt).toLocaleDateString(undefined, { dateStyle: 'medium' })}`;
+
+export function AppPage({
+  app,
+  hasToken,
+  onSettings,
+}: {
+  app: AppStatus;
+  hasToken: boolean;
+  onSettings: () => void;
+}) {
+  return (
+    <>
+      <header className="head">
+        <span className="location" aria-hidden>
+          {initials(app.name)}
+        </span>
+        <div>
+          <h1>{app.name}</h1>
+          <p>{app.description || app.repo}</p>
+        </div>
+      </header>
+      {app.known || hasToken || app.task.kind !== 'idle' ? (
+        <NextStep app={app} />
+      ) : (
+        <div className="go">
+          <button type="button" className="btn main" onClick={onSettings}>
+            Add your GitHub token
+          </button>
+          <p className="say quiet">Hangar needs it to read a private repository.</p>
+        </div>
+      )}
+      {(app.error ?? app.run.error) && (
+        <p className="note wrong" role="alert">
+          {app.error ?? app.run.error}
+        </p>
+      )}
+      {app.pairing && app.installed.current && <DevicesPart app={app} pairing={app.pairing} />}
+      <NeedsPart app={app} />
+      <VersionPart app={app} />
+      <PlacePart app={app} />
+    </>
+  );
+}
+
+/** The one thing to do now, and what surrounds it. */
+function NextStep({ app }: { app: AppStatus }) {
+  const { key, task, run, installed, latest } = app;
+  if (task.kind !== 'idle' && !(task.kind === 'checking' && installed.current)) {
+    const words = {
+      checking: 'Looking on GitHub',
+      downloading:
+        task.kind === 'downloading'
+          ? `Downloading ${megabytes(task.receivedBytes)} of ${megabytes(task.totalBytes)}`
+          : '',
+      installing: 'Installing',
+      uninstalling: 'Uninstalling',
+      moving: 'Moving to the new folder',
+    }[task.kind];
+    return (
+      <div className="go" role="status">
+        <div className="say">
+          <p>{words}</p>
+          {task.kind === 'downloading' ? (
+            <progress value={task.receivedBytes} max={task.totalBytes} aria-label={words} />
+          ) : (
+            <progress aria-label={words} />
+          )}
+        </div>
+      </div>
+    );
+  }
+  const update = hasUpdate(app) && latest && (
+    <button
+      type="button"
+      className="btn"
+      disabled={task.kind !== 'idle'}
+      onClick={() => {
+        send({ do: 'install', key });
+      }}
+    >
+      Update to {latest.version}
+    </button>
+  );
+  if (!installed.current) {
+    return (
+      <div className="go">
+        {latest ? (
+          <>
+            <button
+              type="button"
+              className="btn main"
+              onClick={() => {
+                send({ do: 'install', key });
+              }}
+            >
+              Install
+            </button>
+            <p className="say quiet">
+              Version {latest.version}, {megabytes(latest.sizeBytes)}
+            </p>
+          </>
+        ) : (
+          <>
+            <button
+              type="button"
+              className="btn main"
+              onClick={() => {
+                send({ do: 'check', key });
+              }}
+            >
+              Look again
+            </button>
+            <p className="say quiet">
+              {app.unpublished
+                ? `${app.repo} has published nothing on this channel yet.`
+                : app.known
+                  ? 'There is nothing to install yet.'
+                  : `Hangar has not read ${app.repo} yet.`}
+            </p>
+          </>
+        )}
+      </div>
+    );
+  }
+  const words = {
+    stopped: 'Stopped',
+    starting: 'Starting',
+    running: 'Running',
+    stopping: 'Stopping',
+  }[run.state];
+  return (
+    <div className="go">
+      {run.state === 'running' ? (
+        <button
+          type="button"
+          className="btn main"
+          onClick={() => {
+            send({ do: 'open', key });
+          }}
+        >
+          Open
+        </button>
+      ) : (
+        <button
+          type="button"
+          className="btn main"
+          disabled={run.state !== 'stopped'}
+          onClick={() => {
+            send({ do: 'start', key });
+          }}
+        >
+          Start
+        </button>
+      )}
+      {(run.state === 'running' || run.state === 'starting') && (
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            send({ do: 'stop', key });
+          }}
+        >
+          Stop
+        </button>
+      )}
+      {update}
+      <p className={run.state === 'running' ? 'good' : 'quiet'} role="status">
+        {words}
+      </p>
+    </div>
+  );
+}
+
+function NeedsPart({ app }: { app: AppStatus }) {
+  const { key, needs, folders } = app;
+  if (needs.items.length === 0 && folders.length === 0) return null;
+  const STATES = {
+    ok: <span className="good">Ready</span>,
+    missing: <span className="bad">Missing</span>,
+    optional: <span className="quiet">Optional</span>,
+  };
+  return (
+    <section className="part">
+      <header>
+        <h2>What it needs</h2>
+        <button
+          type="button"
+          className="btn"
+          disabled={needs.checking}
+          onClick={() => {
+            send({ do: 'check-needs', key });
+          }}
+        >
+          {needs.checking ? 'Checking' : 'Check again'}
+        </button>
+      </header>
+      <ul className="items">
+        {folders.map(({ id, label, help, path }) => (
+          <li key={id}>
+            <div>
+              <b>{label}</b>
+              <small>{path ?? help ?? 'Choose where the app keeps this.'}</small>
+            </div>
+            <div className="row">
+              {path ? STATES.ok : STATES.missing}
+              <button
+                type="button"
+                className="btn"
+                aria-label={`${path ? 'Change' : 'Choose'}: ${label}`}
+                onClick={() => {
+                  send({ do: 'choose-folder', key, folder: id });
+                }}
+              >
+                {path ? 'Change' : 'Choose'}
+              </button>
+            </div>
+          </li>
+        ))}
+        {needs.items.map((need) => (
+          <li key={need.id}>
+            <div>
+              <b>{need.title}</b>
+              <small>{need.detail}</small>
+            </div>
+            <div className="row">
+              {STATES[need.state]}
+              {need.fix && (
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={needs.fixing !== undefined}
+                  aria-label={`${need.fix.label}: ${need.title}`}
+                  onClick={() => {
+                    send({ do: 'fix-need', key, need: need.id });
+                  }}
+                >
+                  {needs.fixing === need.id ? 'Working' : need.fix.label}
+                </button>
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function VersionPart({ app }: { app: AppStatus }) {
+  const { key, installed, latest, channel, task, changelog } = app;
+  const busy = task.kind !== 'idle';
+  return (
+    <section className="part">
+      <header>
+        <h2>Version</h2>
+        <fieldset disabled={busy} aria-label="Channel">
+          {(['stable', 'dev'] as const).map((value) => (
+            <label key={value} className="pick">
+              <input
+                type="radio"
+                name="channel"
+                checked={channel === value}
+                onChange={() => {
+                  send({ do: 'set-channel', key, channel: value });
+                }}
+              />
+              {value === 'stable' ? 'Stable' : 'Development'}
+            </label>
+          ))}
+        </fieldset>
+      </header>
+      <div className="stack">
+        <dl className="facts">
+          <dt>Installed</dt>
+          <dd>{installed.current ? describe(installed.current) : 'Nothing'}</dd>
+          <dt>Newest</dt>
+          <dd>{latest ? describe(latest) : app.unpublished ? 'Nothing published' : 'Not known'}</dd>
+        </dl>
+        {channel === 'dev' && (
+          <p className="quiet">Development is the newest work. It may be broken.</p>
+        )}
+        {changelog && <Changes changelog={changelog} />}
+        <div className="row">
+          <button
+            type="button"
+            className="btn"
+            disabled={busy}
+            onClick={() => {
+              send({ do: 'check', key });
+            }}
+          >
+            {task.kind === 'checking' ? 'Checking' : 'Check for updates'}
+          </button>
+          {installed.previous && installed.previous.sha256 !== latest?.sha256 && (
+            <button
+              type="button"
+              className="btn"
+              disabled={busy}
+              onClick={() => {
+                send({ do: 'go-back', key });
+              }}
+            >
+              Go back to {installed.previous.version}
+            </button>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function PlacePart({ app }: { app: AppStatus }) {
+  const { key, place, port, defaultPort } = app;
+  const busy = app.task.kind !== 'idle';
+  return (
+    <section className="part">
+      <header>
+        <h2>On this computer</h2>
+        <div className="row">
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              send({ do: 'show-files', key });
+            }}
+          >
+            Show files
+          </button>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              send({ do: 'show-log', key });
+            }}
+          >
+            Show log
+          </button>
+        </div>
+      </header>
+      <div className="stack">
+        <dl className="facts">
+          <dt>Repository</dt>
+          <dd>
+            <button
+              type="button"
+              className="link"
+              onClick={() => {
+                send({ do: 'open-web', url: `https://github.com/${app.repo}` });
+              }}
+            >
+              {app.repo}
+            </button>
+            {app.private === undefined ? '' : app.private ? ' (private)' : ' (public)'}
+          </dd>
+          <dt>Folder</dt>
+          <dd className="path">{place.path}</dd>
+        </dl>
+        <details>
+          <summary>Change the folder or the port</summary>
+          <div className="stack">
+            <div className="row">
+              <button
+                type="button"
+                className="btn"
+                disabled={busy}
+                onClick={() => {
+                  send({ do: 'move', key });
+                }}
+              >
+                Move to another folder
+              </button>
+              {!place.isDefault && (
+                <button
+                  type="button"
+                  className="btn"
+                  disabled={busy}
+                  onClick={() => {
+                    send({ do: 'move-back', key });
+                  }}
+                >
+                  Move back to Hangar’s folder
+                </button>
+              )}
+            </div>
+            {defaultPort !== undefined && (
+              <PortForm key={port} appKey={key} port={port ?? defaultPort} usual={defaultPort} />
+            )}
+          </div>
+        </details>
+        <Leave app={app} disabled={busy} />
+      </div>
+    </section>
+  );
+}
+
+function PortForm({ appKey, port, usual }: { appKey: string; port: number; usual: number }) {
+  const [typed, setTyped] = useState(String(port));
+  const wanted = Number(typed);
+  const valid = Number.isInteger(wanted) && wanted >= 1024 && wanted <= 65535;
+  return (
+    <form
+      className="row"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (valid) send({ do: 'set-port', key: appKey, port: wanted === usual ? null : wanted });
+      }}
+    >
+      <label className="row">
+        Port
+        <input
+          type="number"
+          min={1024}
+          max={65535}
+          value={typed}
+          onChange={(event) => {
+            setTyped(event.target.value);
+          }}
+        />
+      </label>
+      <button className="btn" disabled={!valid || wanted === port}>
+        Use this port
+      </button>
+      <span className="quiet">Usually {usual}. A running app restarts.</span>
+    </form>
+  );
+}
+
+/** Uninstall or disconnect, each behind one question. */
+function Leave({ app, disabled }: { app: AppStatus; disabled: boolean }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [asked, setAsked] = useState<'uninstall' | 'disconnect'>('uninstall');
+  const [deleteData, setDeleteData] = useState(false);
+  const ask = (what: 'uninstall' | 'disconnect') => {
+    setAsked(what);
+    setDeleteData(false);
+    dialog.current?.showModal();
+  };
+  const verb = asked === 'uninstall' ? 'Uninstall' : 'Disconnect';
+  return (
+    <div className="row">
+      {app.installed.current && (
+        <button
+          type="button"
+          className="btn danger"
+          disabled={disabled}
+          onClick={() => {
+            ask('uninstall');
+          }}
+        >
+          Uninstall
+        </button>
+      )}
+      <button
+        type="button"
+        className="btn danger"
+        disabled={disabled}
+        onClick={() => {
+          ask('disconnect');
+        }}
+      >
+        Disconnect the repository
+      </button>
+      <dialog ref={dialog} aria-labelledby="leave-title">
+        <h2 id="leave-title">
+          {verb} {app.name}?
+        </h2>
+        <p>
+          {asked === 'uninstall'
+            ? 'Its program is removed from this computer. You can install it again.'
+            : 'Its program is removed, and Hangar forgets the repository. Nothing changes on GitHub.'}{' '}
+          Files you keep in folders you chose stay.
+        </p>
+        {app.keepsData ? (
+          <label className="pick">
+            <input
+              type="checkbox"
+              checked={deleteData}
+              onChange={(event) => {
+                setDeleteData(event.target.checked);
+              }}
+            />
+            Also delete its settings and data
+          </label>
+        ) : (
+          <p>The settings it keeps itself stay, for the next time.</p>
+        )}
+        <div className="row">
+          <button
+            type="button"
+            className="btn danger"
+            onClick={() => {
+              dialog.current?.close();
+              send({ do: asked, key: app.key, keepData: !deleteData });
+            }}
+          >
+            {verb}
+          </button>
+          <button type="button" className="btn" autoFocus onClick={() => dialog.current?.close()}>
+            Cancel
+          </button>
+        </div>
+      </dialog>
+    </div>
+  );
+}
