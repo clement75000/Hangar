@@ -27,6 +27,8 @@ const DROPPED = /^(path|pythonhome|pythonpath|electron_run_as_node|node_options)
 export class AppProcess {
   private child: ChildProcess | undefined;
   private stopping = false;
+  /** Settles once start() has started the program, or given up. */
+  private starting: Promise<void> | undefined;
   private lastLine = '';
   private readonly events: ProcessEvents;
 
@@ -35,11 +37,26 @@ export class AppProcess {
   }
 
   get running(): boolean {
-    return this.child !== undefined;
+    return this.child !== undefined || this.starting !== undefined;
   }
 
   async start(launch: Launch, manifest: Manifest, port: number | undefined, logFile: string) {
-    if (this.child) return;
+    if (this.running) return;
+    this.stopping = false;
+    this.starting = this.spawn(launch, manifest, port, logFile);
+    try {
+      await this.starting;
+    } finally {
+      this.starting = undefined;
+    }
+  }
+
+  private async spawn(
+    launch: Launch,
+    manifest: Manifest,
+    port: number | undefined,
+    logFile: string,
+  ): Promise<void> {
     await mkdir(dirname(logFile), { recursive: true });
     const size = await stat(logFile).then(
       (file) => file.size,
@@ -53,11 +70,15 @@ export class AppProcess {
       PATH: pathWith(await currentPath(), launch.path),
     };
     if (process.platform !== 'win32') env.PATH = process.env.PATH ?? '';
+    // Stopped before it began.
+    if (this.stopping) {
+      this.events.onExit(undefined);
+      return;
+    }
 
     const log = createWriteStream(logFile, { flags: size > LOG_LIMIT ? 'w' : 'a' });
     log.on('error', () => undefined);
     log.write(`\n--- ${new Date().toISOString()} start\n`);
-    this.stopping = false;
     this.lastLine = '';
     const child = spawn(launch.command, launch.args, {
       cwd: launch.cwd,
@@ -83,6 +104,7 @@ export class AppProcess {
       });
     }
     child.on('error', (error) => {
+      log.end();
       this.finish(child, `The app could not start: ${error.message}`);
     });
     // 'close' comes after the last line of output, which says what went wrong.
@@ -113,10 +135,16 @@ export class AppProcess {
     }, READY_TIMEOUT_MS).unref();
   }
 
-  stop(): Promise<void> {
-    const { child } = this;
-    if (!child) return Promise.resolve();
+  async stop(): Promise<void> {
     this.stopping = true;
+    await this.starting?.catch(() => undefined);
+    const { child } = this;
+    if (!child) return;
+    // It ended by itself a moment ago: there is no 'exit' left to wait for.
+    if (child.exitCode !== null || child.signalCode !== null) {
+      this.finish(child, undefined);
+      return;
+    }
     return new Promise((done) => {
       child.once('exit', () => {
         this.finish(child, undefined);

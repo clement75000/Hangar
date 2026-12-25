@@ -7,6 +7,8 @@ import { compareVersions } from './releases.ts';
 
 /** Hangar's own repository: private, so new versions are read with the saved token. */
 export const HANGAR_REPO = 'clement75000/Hangar';
+/** GitHub's number for it: another repository given the same name is refused. */
+export const HANGAR_REPO_ID = 1_511_653_177;
 export const HANGAR_ASSET = 'hangar-*-win-x64.zip';
 
 /**

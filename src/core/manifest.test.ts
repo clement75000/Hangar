@@ -57,6 +57,7 @@ describe('parseManifest', () => {
     ['an id that is a path', { id: '../x' }],
     ['an asset without a version', { asset: 'app.zip' }],
     ['an asset in a folder', { asset: 'a/*.zip' }],
+    ['a pairing path on another host', { pairing: { path: '//x.test/a', port: 4392 } }],
     ['a pairing path elsewhere', { pairing: { path: 'http://x.test/', port: 4392 } }],
   ])('refuses %s', (_name, change) => {
     expect(() => parse(change)).toThrow('hangar.json is not valid');

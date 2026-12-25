@@ -370,8 +370,11 @@ export class AppController {
   private async whileStopped(work: () => Promise<void>): Promise<void> {
     const again = this.process.running;
     await this.stop();
-    await work();
-    if (again) await this.start();
+    try {
+      await work();
+    } finally {
+      if (again) await this.start();
+    }
   }
 
   // Other devices -------------------------------------------------------------------------------
@@ -420,7 +423,8 @@ export class AppController {
     try {
       const view = await pairing.view();
       if (this.pairing !== pairing || this.isPairingBusy()) return;
-      if (JSON.stringify(view) !== JSON.stringify(this.live.pairing.view)) {
+      const { view: known, error } = this.live.pairing;
+      if (error !== undefined || JSON.stringify(view) !== JSON.stringify(known)) {
         this.updatePairing({ view, error: undefined });
       }
     } catch (error) {

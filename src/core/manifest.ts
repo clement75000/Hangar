@@ -21,7 +21,7 @@ const insidePath = z
     'must be a path inside the zip, with forward slashes',
   );
 
-const urlPath = z.string().regex(/^\/[\w\-./]*$/, 'must start with / and hold no query');
+const urlPath = z.string().regex(/^\/(?!\/)[\w\-./]*$/, 'must start with / and hold no query');
 const port = z.number().int().min(1024).max(65_535);
 const text = (max: number) => z.string().trim().min(1).max(max);
 const shortId = z.string().regex(/^[a-z][a-z0-9-]{0,29}$/, 'lowercase letters, digits and dashes');

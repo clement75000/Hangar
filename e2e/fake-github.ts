@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { buffer } from 'node:stream/consumers';
 import { ZipFile } from 'yazl';
+import { FIRST_REPOS } from '../src/core/state.ts';
 
 const APP = 'clement75000/Sim-Pilot';
 const node = process.platform === 'win32' ? 'bin/node.exe' : 'bin/node';
@@ -51,7 +52,8 @@ async function release(version: string, commit: string, id: number) {
 /** A GitHub with a private app, one without a release, and one without hangar.json. */
 export async function fakeGitHub() {
   const [first, second] = await Promise.all([release('1.0.0', 'a', 11), release('1.1.0', 'b', 12)]);
-  const state = { newest: first, repoId: 1 };
+  const repoId: number = FIRST_REPOS[0].repoId;
+  const state = { newest: first, repoId };
   const repo = (id: number, name: string, secret: boolean) => ({
     id,
     full_name: name,
@@ -83,7 +85,7 @@ export async function fakeGitHub() {
     },
     '/repos/clement75000/notes': repo(3, 'clement75000/notes', false),
     '/user/repos': [
-      repo(1, APP, true),
+      repo(state.repoId, APP, true),
       repo(2, 'clement75000/Flight-Studio', true),
       repo(3, 'clement75000/notes', false),
     ],

@@ -9,7 +9,7 @@ Hangar runs programs from the repositories you connect, with your rights. Connec
 | A download is damaged                      | Its SHA-256 must match the one GitHub gives. A file outside the app's folder is refused.                                                                        |
 | `hangar.json` asks for too much            | It can only name a program inside the zip and needs Hangar knows. It can't give an install command.                                                             |
 | A page takes over the window               | The window is sandboxed, loads nothing remote, and each of its messages is checked.                                                                             |
-| Another device on the network uses the app | The app asks for a pairing code. The firewall opens one port, on private networks only.                                                                         |
+| Another device on the network uses the app | The app asks for a pairing code. The firewall opens one port, on private and work networks only.                                                                |
 
 ## Limits
 

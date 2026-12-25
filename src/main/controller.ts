@@ -129,6 +129,7 @@ export class Hangar {
 
   async select(key: string): Promise<void> {
     this.app(key);
+    this.error = undefined;
     await this.save({ selected: key });
   }
 
@@ -216,7 +217,9 @@ export class Hangar {
   async disconnect(key: string, keepData: boolean): Promise<void> {
     const app = this.app(key);
     await app.uninstall(keepData);
-    if (app.getStatus().installed.current) return; // it could not be removed, and says why
+    const { installed, error } = app.getStatus();
+    if (installed.current) return; // it could not be removed, and its page says why
+    this.error = error;
     this.apps.delete(key);
     await this.save({
       connections: this.settings.connections.filter(({ repo }) => keyOf(repo) !== key),

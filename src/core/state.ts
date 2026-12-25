@@ -41,7 +41,10 @@ export const connectionSchema = z.object({
 export type Connection = z.infer<typeof connectionSchema>;
 
 /** Connected from the start; each can be disconnected. */
-export const FIRST_REPOS = ['clement75000/Sim-Pilot', 'clement75000/Flight-Studio'] as const;
+export const FIRST_REPOS = [
+  { repo: 'clement75000/Sim-Pilot', repoId: 1_507_073_082 },
+  { repo: 'clement75000/Flight-Studio' },
+] as const;
 
 export const settingsSchema = z.object({
   selected: z.string().optional(),
@@ -49,7 +52,7 @@ export const settingsSchema = z.object({
   autoUpdate: z.boolean().default(true),
   connections: z
     .array(connectionSchema)
-    .default(() => FIRST_REPOS.map((repo) => connectionSchema.parse({ repo }))),
+    .default(() => FIRST_REPOS.map((first) => connectionSchema.parse(first))),
 });
 export type Settings = z.infer<typeof settingsSchema>;
 

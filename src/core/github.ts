@@ -119,8 +119,11 @@ export class GitHub {
     const found = release.assets.filter((candidate) => matchesAsset(asset, candidate.name));
     const [zip] = found;
     if (!zip || found.length > 1) {
+      const hint = !zip && channel === 'stable' ? ' The Development channel may have one.' : '';
       const problem = zip ? 'several files' : 'no file';
-      throw new GitHubError(`Release ${release.tag_name} has ${problem} named like ${asset}.`);
+      throw new GitHubError(
+        `Release ${release.tag_name} has ${problem} named like ${asset}.${hint}`,
+      );
     }
     const sha256 = /^sha256:([0-9a-f]{64})$/.exec(zip.digest ?? '')?.[1];
     if (!sha256) throw new GitHubError(`GitHub gives no checksum for ${zip.name}.`);

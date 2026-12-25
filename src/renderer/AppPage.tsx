@@ -83,6 +83,7 @@ function NextStep({ app }: { app: AppStatus }) {
     <button
       type="button"
       className="btn"
+      disabled={task.kind !== 'idle'}
       onClick={() => {
         send({ do: 'install', key });
       }}
@@ -122,7 +123,9 @@ function NextStep({ app }: { app: AppStatus }) {
             <p className="say quiet">
               {app.unpublished
                 ? `${app.repo} has published nothing on this channel yet.`
-                : `Hangar has not read ${app.repo} yet.`}
+                : app.known
+                  ? 'There is nothing to install yet.'
+                  : `Hangar has not read ${app.repo} yet.`}
             </p>
           </>
         )}

@@ -175,6 +175,14 @@ try {
   assert((await work()) > before, 'the work ended with the app');
   await endWork();
 
+  step('stop right after start');
+  await button('Start').first().click();
+  await button('Stop').click();
+  await text('Stopped').waitFor();
+  await pause(500);
+  assert(await gone(APP));
+  await endWork();
+
   step('go back');
   await button('Go back to 1.0.0').click();
   await button('Update to 1.1.0').waitFor();

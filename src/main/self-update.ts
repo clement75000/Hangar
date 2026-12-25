@@ -9,6 +9,7 @@ import {
   canWrite,
   HANGAR_ASSET,
   HANGAR_REPO,
+  HANGAR_REPO_ID,
   lastUpdateError,
   pruneUpdates,
   stagedUpdate,
@@ -68,6 +69,7 @@ export class SelfUpdater {
       if (!known) this.update({ state: 'checking', error: undefined });
       let latest: Build | undefined;
       try {
+        await this.checkRepository();
         latest = await this.options.github.latest(HANGAR_REPO, 'stable', HANGAR_ASSET);
       } catch (error) {
         // A version already downloaded can still be installed.
@@ -128,6 +130,13 @@ export class SelfUpdater {
     this.staged = undefined;
   }
 
+  private async checkRepository(): Promise<void> {
+    const { id } = await this.options.github.repo(HANGAR_REPO);
+    if (id !== HANGAR_REPO_ID) {
+      throw new Error(`${HANGAR_REPO} is now another repository: Hangar won’t update from it.`);
+    }
+  }
+
   private async download(): Promise<void> {
     const { build } = this;
     if (!build || this.staged) return;
@@ -138,6 +147,7 @@ export class SelfUpdater {
       this.staged = await stagedUpdate(this.options.root, build.version);
       if (!this.staged) {
         this.update({ state: 'downloading', progress: 0 });
+        await this.checkRepository();
         const zip = await this.options.github.download(HANGAR_REPO, build, (received, total) => {
           const progress = Math.floor((received / total) * 100) / 100;
           if (progress !== this.status.progress) this.update({ progress });

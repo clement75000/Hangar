@@ -18,10 +18,11 @@ it.each([
 it('starts with Sim Pilot and Flight Studio, and keeps an empty list empty', () => {
   const repos = (raw?: string) =>
     parseStored(settingsSchema, raw, settingsSchema.parse({})).connections.map(({ repo }) => repo);
-  expect(repos()).toEqual([...FIRST_REPOS]);
+  const first = FIRST_REPOS.map(({ repo }) => repo);
+  expect(repos()).toEqual(first);
   expect(repos('{"connections":[]}')).toEqual([]);
-  expect(repos('not json')).toEqual([...FIRST_REPOS]);
-  expect(repos('{"connections":[{"repo":"../.."}]}')).toEqual([...FIRST_REPOS]);
+  expect(repos('not json')).toEqual(first);
+  expect(repos('{"connections":[{"repo":"../.."}]}')).toEqual(first);
 });
 
 it('gives each repository a folder of its own', () => {
