@@ -1,6 +1,6 @@
 # Hangar
 
-A private Windows app that installs, updates and runs the apps of GitHub repositories. Electron, React and TypeScript.
+A personal Windows app that installs, updates and runs the apps of GitHub repositories. Electron, React and TypeScript.
 
 - `src/core/`: everything that needs neither Electron nor Windows, with tests next to it.
 - `src/main/`: the main process. `computer.ts` runs Windows' tools, `app-process.ts` runs an app.

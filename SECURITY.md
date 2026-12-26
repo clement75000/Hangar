@@ -11,10 +11,14 @@ Hangar runs programs from the repositories you connect, with your rights. Connec
 | A page takes over the window               | The window is sandboxed, loads nothing remote, and each of its messages is checked.                                                                             |
 | Another device on the network uses the app | The app asks for a pairing code. The firewall opens one port, on private and work networks only.                                                                |
 
+## Reporting a vulnerability
+
+Report it privately: on this repository's **Security** tab, choose **Report a vulnerability**. Never open a public issue for it, and never put a token in a report. Fixes go into the newest version only.
+
 ## Limits
 
 - The checksum proves the download is the file GitHub holds, not that the GitHub account is safe. Keep two-factor sign-in on.
 - `Hangar.exe` is Electron's signed program, but Hangar's own code beside it is not signed. Any program running as you could change it.
 - Hangar can't check that a token is read-only. It only warns about classic tokens and about the end date.
-- GitHub's free plan doesn't enforce branch protection on private repositories: "pull requests only" is then a habit, not a lock.
-- Never register a self-hosted runner on this repository.
+- A merge to `main` publishes a release, which installed copies then update to. `main` must stay protected by GitHub's rules: pull requests only, with CI green.
+- Never register a self-hosted runner on this repository: it is public, so a stranger's pull request could run code on it.
