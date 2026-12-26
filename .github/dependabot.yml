@@ -1,9 +1,8 @@
-# Dependency and GitHub Actions updates, opened as pull requests against dev.
+# Dependency and GitHub Actions updates, opened as pull requests against main.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
-    target-branch: dev
     schedule:
       interval: weekly
     commit-message:
@@ -15,7 +14,6 @@ updates:
 
   - package-ecosystem: npm
     directory: /
-    target-branch: dev
     schedule:
       interval: weekly
     open-pull-requests-limit: 5

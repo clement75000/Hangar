@@ -11,7 +11,7 @@ A private Windows app that installs, updates and runs the apps of GitHub reposit
 
 ## Rules
 
-- Branch from `dev`, open a pull request to `dev`, use Conventional Commits. A merge to `main` publishes a release.
+- Branch from `main`, open a pull request to `main`, use Conventional Commits. A merge to `main` publishes a release.
 - `pnpm format:check && pnpm lint && pnpm typecheck && pnpm test` must pass; `pnpm e2e` too when `src/main` or `src/renderer` changes. On Linux: `xvfb-run -a pnpm e2e`.
 - Never commit a token, an email address or a path of someone's computer.
 - The token goes to `api.github.com` only. Nothing shows or logs it, an app's one-time address, or a pairing code.
