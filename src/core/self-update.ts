@@ -5,7 +5,7 @@ import { HANGAR_EXE } from './apply-update.ts';
 import { extractZip } from './install.ts';
 import { compareVersions } from './releases.ts';
 
-/** Hangar's own repository: private, so new versions are read with the saved token. */
+/** Hangar's own repository. New versions are read with the saved token, if there is one. */
 export const HANGAR_REPO = 'clement75000/Hangar';
 /** GitHub's number for it: another repository given the same name is refused. */
 export const HANGAR_REPO_ID = 1_511_653_177;
