@@ -32,7 +32,7 @@ pnpm e2e            # the real window, with a fake GitHub and a sample app
 pnpm dist           # the zip, on Windows
 ```
 
-Work goes to `dev`. Merging `dev` into `main` publishes a release. See [CLAUDE.md](CLAUDE.md).
+Work goes to `main` through pull requests. Every merge publishes a release. See [CLAUDE.md](CLAUDE.md).
 
 ## Licence
 
