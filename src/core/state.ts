@@ -46,7 +46,7 @@ export type Connection = z.infer<typeof connectionSchema>;
 /** Connected from the start; each can be disconnected. */
 export const FIRST_REPOS = [
   { repo: 'clement75000/Sim-Pilot', repoId: 1_507_073_082 },
-  { repo: 'clement75000/Flight-Studio' },
+  { repo: 'clement75000/Flight-Studio', repoId: 1_511_659_171 },
 ] as const;
 
 export const settingsSchema = z.object({

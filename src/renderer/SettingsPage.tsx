@@ -14,8 +14,16 @@ export function SettingsPage({ status }: { status: HangarStatus }) {
   );
 }
 
-function tokenState({ saved, rejected, expires }: TokenStatus) {
-  if (!saved) return <p>No token is saved. Hangar can read public repositories only.</p>;
+function tokenState({ saved, needed, rejected, expires }: TokenStatus) {
+  if (!needed) {
+    return (
+      <p>
+        No token is needed: every repository you connected is public.
+        {saved && ' One is saved, and you can remove it.'}
+      </p>
+    );
+  }
+  if (!saved) return <p>A repository you connected is private. Save a token that can read it.</p>;
   if (rejected) {
     return (
       <p className="bad">
@@ -37,16 +45,8 @@ function tokenState({ saved, rejected, expires }: TokenStatus) {
 
 function TokenPart({ token }: { token: TokenStatus }) {
   const [typed, setTyped] = useState('');
-  return (
-    <section className="part stack">
-      <h2>GitHub access</h2>
-      {tokenState(token)}
-      {token.broad && (
-        <p className="note">
-          This is a classic token: it can change every repository you have. A fine-grained token can
-          be limited to reading the ones Hangar needs.
-        </p>
-      )}
+  const form = (
+    <>
       <form
         className="row"
         onSubmit={(event) => {
@@ -98,8 +98,8 @@ function TokenPart({ token }: { token: TokenStatus }) {
             . Name it Hangar and give it an end date.
           </li>
           <li>
-            Under Repository access, choose <b>Only select repositories</b>: Hangar, and each
-            private repository you connect.
+            Under Repository access, choose <b>Only select repositories</b>: each private repository
+            you connect.
           </li>
           <li>
             Under Permissions, add <b>Contents</b> and leave it on <b>Read-only</b>. Nothing else.
@@ -110,6 +110,26 @@ function TokenPart({ token }: { token: TokenStatus }) {
       <p className="quiet">
         It is encrypted for your Windows account, never shown again, and sent only to GitHub.
       </p>
+    </>
+  );
+  return (
+    <section className="part stack">
+      <h2>GitHub access</h2>
+      {tokenState(token)}
+      {token.broad && (
+        <p className="note">
+          This is a classic token: it can change every repository you have. A fine-grained token can
+          be limited to reading the ones Hangar needs.
+        </p>
+      )}
+      {token.needed || token.saved ? (
+        form
+      ) : (
+        <details>
+          <summary>Add a token for a private repository</summary>
+          <div className="stack">{form}</div>
+        </details>
+      )}
     </section>
   );
 }

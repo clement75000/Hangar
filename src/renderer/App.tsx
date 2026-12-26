@@ -24,7 +24,7 @@ export function App() {
   const settingsNews =
     status.selfUpdate.state === 'ready' || status.selfUpdate.state === 'available'
       ? 'Settings: Hangar update'
-      : status.token.rejected
+      : status.token.rejected && status.token.needed
         ? 'Settings: token refused'
         : 'Settings';
 

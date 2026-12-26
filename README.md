@@ -7,7 +7,7 @@ Installs, updates and runs the apps of your own GitHub repositories, private or 
 1. Open the [latest release](https://github.com/clement75000/Hangar/releases/latest) and download `hangar-<version>-win-x64.zip`.
 2. Right-click the zip, choose **Properties**, tick **Unblock** if it is there, then unzip it into a folder of its own, for example `%LOCALAPPDATA%\Programs\Hangar`.
 3. Run `Hangar.exe`. It adds itself to the Start menu and keeps itself up to date.
-4. In **Settings**, save a GitHub token. The steps are on the page: a fine-grained token, **Only select repositories**, **Contents: Read-only**, with an end date.
+4. Only for a private repository: in **Settings**, save a GitHub token. The steps are on the page: a fine-grained token, **Only select repositories**, **Contents: Read-only**, with an end date.
 
 ## Use
 

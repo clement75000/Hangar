@@ -60,26 +60,21 @@ export function ConnectPage({
         </button>
       </form>
       <div aria-live="polite">
-        {preview && <PreviewNote preview={preview} onConnected={onConnected} />}
+        {preview && (
+          <PreviewNote preview={preview} onConnected={onConnected} onSettings={onSettings} />
+        )}
       </div>
 
       <section className="part">
         <header>
           <h2>Yours</h2>
         </header>
-        {!hasToken && (
-          <div className="row">
-            <p className="grow">
-              Save a GitHub token to see your repositories, private ones included.
-            </p>
-            <button type="button" className="btn" onClick={onSettings}>
-              Go to settings
-            </button>
-          </div>
-        )}
         {list && !list.ok && <p className="note wrong">{list.error}</p>}
-        {hasToken && list?.ok && free.length === 0 && (
-          <p className="quiet">Every repository the token can see is connected.</p>
+        {list?.ok && free.length === 0 && (
+          <p className="quiet">There is no other repository to show.</p>
+        )}
+        {!hasToken && list?.ok && (
+          <p className="quiet">Only public repositories are listed. They need no token.</p>
         )}
         <ul className="items">
           {free.map(({ name, private: secret }) => (
@@ -108,13 +103,28 @@ export function ConnectPage({
   );
 }
 
-function PreviewNote({ preview, onConnected }: { preview: Preview; onConnected: () => void }) {
+function PreviewNote({
+  preview,
+  onConnected,
+  onSettings,
+}: {
+  preview: Preview;
+  onConnected: () => void;
+  onSettings: () => void;
+}) {
   const [copied, setCopied] = useState(false);
   if (!preview.ok) {
     return (
-      <p className="note wrong" role="alert">
-        {preview.error}
-      </p>
+      <div className="note wrong stack" role="alert">
+        <p>{preview.error}</p>
+        {preview.needsToken && (
+          <div>
+            <button type="button" className="btn" onClick={onSettings}>
+              Go to settings
+            </button>
+          </div>
+        )}
+      </div>
     );
   }
   const { repo, app } = preview;
