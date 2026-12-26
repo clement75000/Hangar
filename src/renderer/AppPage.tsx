@@ -29,14 +29,14 @@ export function AppPage({
           <p>{app.description || app.repo}</p>
         </div>
       </header>
-      {app.known || hasToken || app.task.kind !== 'idle' ? (
+      {!app.needsToken || hasToken || app.installed.current || app.task.kind !== 'idle' ? (
         <NextStep app={app} />
       ) : (
         <div className="go">
           <button type="button" className="btn main" onClick={onSettings}>
             Add your GitHub token
           </button>
-          <p className="say quiet">Hangar needs it to read a private repository.</p>
+          <p className="say quiet">GitHub shows {app.repo} only to a token that can read it.</p>
         </div>
       )}
       {(app.error ?? app.run.error) && (

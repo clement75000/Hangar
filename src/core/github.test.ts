@@ -140,6 +140,23 @@ describe('the token', () => {
     await expect(anonymous.repo('o/r')).rejects.toThrow('save a GitHub token');
   });
 
+  it('is asked for only when GitHub hides the repository', async () => {
+    const error = (status: number, headers = {}) =>
+      setup({ '/repos/o/r': json({}, { status, headers }) }).github.repo('o/r');
+    for (const status of [401, 403, 404]) {
+      await expect(error(status)).rejects.toMatchObject({ needsToken: true });
+    }
+    await expect(error(500)).rejects.toMatchObject({ needsToken: false });
+    const limit = {
+      'x-ratelimit-remaining': '0',
+      'x-ratelimit-reset': String(Math.floor(Date.now() / 1000) + 600),
+    };
+    await expect(error(403, limit)).rejects.toMatchObject({
+      needsToken: false,
+      message: 'GitHub limits how often it can be asked. Try again in 10 min.',
+    });
+  });
+
   it('says when it ends', async () => {
     const headers = { 'github-authentication-token-expiration': '2027-03-25 17:00:00 UTC' };
     const { github, states } = setup({ '/repos/o/r': json(REPO, { headers }) });
@@ -179,5 +196,8 @@ it('lists repositories but the archived ones, and compares commits', async () =>
     '/repos/o/r/compare/a...b': json({ ok: 1 }),
   });
   expect((await github.repos()).map(({ id }) => id)).toEqual([7]);
+  const list = json([{ ...REPO, private: false }]);
+  const owner = setup({ '/users/o/repos?per_page=100&sort=pushed': list }).github;
+  expect((await owner.publicRepos('o')).map(({ name }) => name)).toEqual(['o/r']);
   expect(await github.compare('o/r', 'a', 'b')).toEqual({ ok: 1 });
 });

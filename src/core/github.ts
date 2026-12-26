@@ -8,9 +8,12 @@ export type Progress = (receivedBytes: number, totalBytes: number) => void;
 
 export class GitHubError extends Error {
   readonly status: number | undefined;
-  constructor(message: string, status?: number) {
+  /** GitHub hides it from this reader: it is private (or not there), and only a token can open it. */
+  readonly needsToken: boolean;
+  constructor(message: string, status?: number, needsToken = false) {
     super(message);
     this.status = status;
+    this.needsToken = needsToken;
   }
 }
 
@@ -90,6 +93,13 @@ export class GitHub {
     const found = z
       .array(repoSchema)
       .parse(await this.json('/user/repos?per_page=100&sort=pushed', 'your repositories'));
+    return found.filter((repo) => !repo.archived).map(toRepo);
+  }
+
+  /** An owner's public repositories, last changed first. Needs no token. */
+  async publicRepos(owner: string): Promise<Repo[]> {
+    const path = `/users/${encodeURIComponent(owner)}/repos?per_page=100&sort=pushed`;
+    const found = z.array(repoSchema).parse(await this.json(path, `the repositories of ${owner}`));
     return found.filter((repo) => !repo.archived).map(toRepo);
   }
 
@@ -242,15 +252,19 @@ function failure(response: Response, subject: string, hasToken: boolean): GitHub
   const { status } = response;
   const say = (message: string) => new GitHubError(message, status);
   if (isRateLimited(response)) {
-    return say('GitHub limits how often it can be asked. Try again in a few minutes.');
+    const reset = Number(response.headers.get('x-ratelimit-reset')) * 1000;
+    const minutes = Math.ceil((reset - Date.now()) / 60_000);
+    const when = minutes > 0 ? `${String(minutes)} min` : 'a few minutes';
+    return say(`GitHub limits how often it can be asked. Try again in ${when}.`);
   }
+  const closed = (message: string) => new GitHubError(message, status, true);
   if (status === 401) {
-    return say(
+    return closed(
       'GitHub refuses the token: it has expired or was deleted. Save a new one in Settings.',
     );
   }
   if (status === 404 || status === 403) {
-    return say(
+    return closed(
       hasToken
         ? `The token can’t read ${subject}. Add the repository to it on GitHub, with Contents: Read-only.`
         : `${subject} was not found. If it is private, save a GitHub token in Settings.`,

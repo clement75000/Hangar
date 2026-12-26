@@ -41,6 +41,8 @@ export interface AppStatus {
   /** Whether hangar.json has been read, from the repository or an installed build. */
   known: boolean;
   private: boolean | undefined;
+  /** GitHub shows the repository only to a token that can read it: it is private. */
+  needsToken: boolean;
   channel: Channel;
   port: number | undefined;
   defaultPort: number | undefined;
@@ -80,6 +82,8 @@ export interface SelfUpdateStatus {
 
 export interface TokenStatus {
   saved: boolean;
+  /** A connected repository is private. Public ones never need a token. */
+  needed: boolean;
   /** ISO date; undefined when GitHub gave none, or not yet. */
   expires: string | undefined;
   rejected: boolean;
@@ -118,7 +122,7 @@ export type Preview =
           }
         | undefined;
     }
-  | { ok: false; error: string };
+  | { ok: false; error: string; needsToken: boolean };
 
 export type RepoList =
   | { ok: true; repos: { name: string; private: boolean; connected: boolean }[] }

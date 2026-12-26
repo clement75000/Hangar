@@ -49,7 +49,7 @@ async function release(version: string, commit: string, id: number) {
   return { tag: `v${version}`, commit: commit.repeat(40), data, asset };
 }
 
-/** A GitHub with a private app, one without a release, and one without hangar.json. */
+/** A GitHub with a private app, a public one without a release, and one without hangar.json. */
 export async function fakeGitHub() {
   const [first, second] = await Promise.all([release('1.0.0', 'a', 11), release('1.1.0', 'b', 12)]);
   const repoId: number = FIRST_REPOS[0].repoId;
@@ -60,6 +60,8 @@ export async function fakeGitHub() {
     private: secret,
     default_branch: 'main',
   });
+  const studio = repo(FIRST_REPOS[1].repoId, 'clement75000/Flight-Studio', false);
+  const notes = repo(3, 'clement75000/notes', false);
   const answers = (): Record<string, unknown> => ({
     [`/repos/${APP}`]: repo(state.repoId, APP, true),
     [`/repos/${APP}/contents/hangar.json`]: manifest,
@@ -75,7 +77,7 @@ export async function fakeGitHub() {
         },
       ],
     },
-    '/repos/clement75000/Flight-Studio': repo(2, 'clement75000/Flight-Studio', true),
+    '/repos/clement75000/Flight-Studio': studio,
     '/repos/clement75000/Flight-Studio/contents/hangar.json': {
       ...manifest,
       id: 'flight-studio',
@@ -83,12 +85,9 @@ export async function fakeGitHub() {
       description: 'Record flights and edit them.',
       asset: 'flight-studio-*.zip',
     },
-    '/repos/clement75000/notes': repo(3, 'clement75000/notes', false),
-    '/user/repos': [
-      repo(state.repoId, APP, true),
-      repo(2, 'clement75000/Flight-Studio', true),
-      repo(3, 'clement75000/notes', false),
-    ],
+    '/repos/clement75000/notes': notes,
+    '/user/repos': [repo(state.repoId, APP, true), studio, notes],
+    '/users/clement75000/repos': [studio, notes],
   });
   const server = createServer((request, response) => {
     const { pathname } = new URL(request.url ?? '/', 'http://x');
@@ -96,7 +95,9 @@ export async function fakeGitHub() {
       pathname.endsWith(`/assets/${String(asset.id)}`),
     );
     // Private: without the token, GitHub says there is nothing here.
-    if (request.headers.authorization !== `Bearer ${TOKEN}`) response.writeHead(404).end('{}');
+    const secret = build ?? (pathname === '/user/repos' || pathname.startsWith(`/repos/${APP}`));
+    if (secret && request.headers.authorization !== `Bearer ${TOKEN}`)
+      response.writeHead(404).end('{}');
     else if (build) response.end(build.data);
     else {
       const body = answers()[pathname];

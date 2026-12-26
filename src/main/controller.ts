@@ -1,4 +1,4 @@
-import { GitHub, type Repo } from '../core/github.ts';
+import { GitHub, GitHubError, type Repo } from '../core/github.ts';
 import type { Manifest } from '../core/manifest.ts';
 import { describeNeeds } from '../core/needs.ts';
 import type { HangarPaths } from '../core/paths.ts';
@@ -121,6 +121,7 @@ export class Hangar {
       token: {
         ...this.tokenState,
         saved: this.token !== undefined,
+        needed: apps.some((app) => app.needsToken || app.private === true),
         broad: this.token !== undefined && !this.token.startsWith('github_pat_'),
       },
       error: this.error,
@@ -162,7 +163,7 @@ export class Hangar {
 
   async repos(): Promise<RepoList> {
     try {
-      const repos = this.token ? await this.github.repos() : [];
+      const repos = await this.visibleRepos();
       return {
         ok: true,
         repos: repos.map(({ name, private: secret }) => ({
@@ -176,10 +177,21 @@ export class Hangar {
     }
   }
 
+  /** The token's repositories; without one, the public ones of the owners already connected. */
+  private async visibleRepos(): Promise<Repo[]> {
+    if (this.token && !this.tokenState.rejected) return this.github.repos();
+    const owners = this.settings.connections.map(({ repo }) => repo.split('/')[0] ?? '');
+    const lists = [...new Set(owners)].map((owner) => this.github.publicRepos(owner));
+    return (await Promise.all(lists)).flat();
+  }
+
   /** Reads a repository so the person can decide whether to connect it. */
   async look(typed: string): Promise<Preview> {
     const name = parseRepo(typed);
-    if (!name) return { ok: false, error: 'Write it as owner/name, or paste its GitHub address.' };
+    if (!name) {
+      const error = 'Write it as owner/name, or paste its GitHub address.';
+      return { ok: false, error, needsToken: false };
+    }
     try {
       const repo = await this.github.repo(name);
       const manifest = await this.github.manifest(repo);
@@ -199,7 +211,8 @@ export class Hangar {
         },
       };
     } catch (error) {
-      return { ok: false, error: errorText(error) };
+      const needsToken = error instanceof GitHubError && error.needsToken;
+      return { ok: false, error: errorText(error), needsToken };
     }
   }
 

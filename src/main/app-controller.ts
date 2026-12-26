@@ -7,7 +7,7 @@ import {
   type ChangelogResult,
 } from '../core/changelog.ts';
 import { ruleName } from '../core/firewall.ts';
-import type { GitHub, Repo } from '../core/github.ts';
+import { GitHubError, type GitHub, type Repo } from '../core/github.ts';
 import {
   buildDir,
   installBuild,
@@ -49,6 +49,7 @@ export interface Shared {
 type Live = Pick<
   AppStatus,
   | 'private'
+  | 'needsToken'
   | 'installed'
   | 'latest'
   | 'unpublished'
@@ -96,6 +97,7 @@ export class AppController {
     const paths = appPaths(shared.paths, keyOf(connection.repo), connection.installFolder);
     const controller = new AppController(connection, shared, {
       private: undefined,
+      needsToken: false,
       installed: await readInstallState(paths.root),
       latest: undefined,
       unpublished: false,
@@ -236,7 +238,11 @@ export class AppController {
   /** Reads the repository again: its hangar.json and the newest build of the channel. */
   private async readRepository(): Promise<Manifest> {
     const { github } = this.shared;
-    const repo = await github.repo(this.connection.repo);
+    const repo = await github.repo(this.connection.repo).catch((error: unknown) => {
+      if (error instanceof GitHubError && error.needsToken) this.update({ needsToken: true });
+      throw error;
+    });
+    this.update({ private: repo.private, needsToken: false });
     this.pin(repo);
     const manifest = await github.manifest(repo);
     if (!manifest)
@@ -247,7 +253,7 @@ export class AppController {
       this.connection.channel,
       manifest.asset,
     );
-    this.update({ private: repo.private, latest, unpublished: latest === undefined });
+    this.update({ latest, unpublished: latest === undefined });
     void this.refreshChangelog();
     return manifest;
   }

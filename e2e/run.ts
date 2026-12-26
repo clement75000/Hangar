@@ -76,7 +76,17 @@ try {
   };
   const text = (words: string | RegExp) => window.getByText(words).first();
 
+  step('a public repository never asks for a token');
+  await button(/^Flight Studio/i).click();
+  await text(/has published nothing/).waitFor();
+  assert.equal(await button('Add your GitHub token').count(), 0);
+  await button('Connect a repository').click();
+  await button('Look at clement75000/notes').waitFor();
+  assert.equal(await text(/Save a GitHub token/).count(), 0);
+  await shot('0-public');
+
   step('without a token, a private repository is explained');
+  await button(/^Sim Pilot/i).click();
   await text(/save a GitHub token in Settings/).waitFor();
   await shot('1-no-token');
 
@@ -214,6 +224,17 @@ try {
   assert(await gone(APP));
   assert(!existsSync(data), 'the data is still there');
   assert(existsSync(flights), 'the person’s own folder is gone');
+
+  step('with public repositories only, settings ask for no token');
+  await button('Disconnect the repository').click();
+  await window.getByRole('dialog').getByRole('button', { name: 'Disconnect' }).click();
+  await button(/^Sim Pilot/i).waitFor({ state: 'detached' });
+  await button('Settings').click();
+  await text(/No token is needed/).waitFor();
+  await button('Remove it').click();
+  await text('Add a token for a private repository').waitFor();
+  assert.equal(await window.getByLabel('GitHub token').isVisible(), false);
+  await shot('10-no-token-needed');
 
   console.log('All steps passed.');
 } catch (error) {
