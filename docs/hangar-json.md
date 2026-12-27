@@ -35,7 +35,7 @@ This file makes a repository installable by Hangar. Put it at the root of the re
 | `run.ready`   | How Hangar knows the app is up. Either `output`, a pattern for the line that gives the address (its first group), or `health`, a path that answers 2xx. Only local addresses open. |
 | `pairing`     | For an app a tablet or a phone can use. See below.                                                                                                                                 |
 | `folders`     | Folders the person chooses before the first start.                                                                                                                                 |
-| `needs`       | `claude-code`, `ffmpeg`, `node`, `git`, `gh`, `msfs`, or `plugin:<plugin>@<owner>/<repo>` for a Claude Code plugin. A `?` at the end makes one optional.                           |
+| `needs`       | `claude-code`, `ffmpeg`, `node`, `python`, `git`, `gh`, `msfs`, or `plugin:<plugin>@<owner>/<repo>` for a Claude Code plugin. A `?` at the end makes one optional.                 |
 
 A field Hangar doesn't know is an error. It never runs an install command from this file: it has its own for each entry of `needs`.
 

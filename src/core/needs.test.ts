@@ -12,6 +12,7 @@ const PLUGIN = 'plugin:media@clement75000/Claude-Skills';
 describe('parseNeed', () => {
   it('knows tools, the simulator and plugins, optional or not', () => {
     expect(parseNeed('ffmpeg?')).toEqual({ kind: 'tool', id: 'ffmpeg', optional: true });
+    expect(parseNeed('python?')).toEqual({ kind: 'tool', id: 'python', optional: true });
     expect(parseNeed('msfs')).toEqual({ kind: 'msfs', optional: false });
     expect(parseNeed(PLUGIN)).toMatchObject({ plugin: 'media', marketplace: 'claude-skills' });
   });

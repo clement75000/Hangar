@@ -21,6 +21,12 @@ export const TOOLS = {
     winget: 'OpenJS.NodeJS.LTS',
     program: 'node',
   },
+  python: {
+    title: 'Python',
+    why: 'Runs some of the app’s tools.',
+    winget: 'Python.Python.3.13',
+    program: 'python',
+  },
   git: { title: 'Git', why: 'Keeps versions of your files.', winget: 'Git.Git', program: 'git' },
   gh: {
     title: 'GitHub CLI',
