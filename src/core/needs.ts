@@ -21,6 +21,12 @@ export const TOOLS = {
     winget: 'OpenJS.NodeJS.LTS',
     program: 'node',
   },
+  python: {
+    title: 'Python',
+    why: 'Runs some of the app’s tools.',
+    winget: 'Python.Python.3.13',
+    program: 'python',
+  },
   git: { title: 'Git', why: 'Keeps versions of your files.', winget: 'Git.Git', program: 'git' },
   gh: {
     title: 'GitHub CLI',
@@ -123,6 +129,13 @@ export function describeNeeds(entries: readonly string[], facts: NeedFacts): Nee
     ];
   });
 }
+
+/**
+ * Whether a shortcut of the Microsoft Store leads to a program, such as winget. Windows also comes with one
+ * named python.exe that only opens the Store.
+ */
+export const isStoreProgram = (target: string): boolean =>
+  /\\WindowsApps\\/i.test(target) && !/\\AppInstallerPythonRedirector\.exe$/i.test(target);
 
 /**
  * PATH for an app: the computer's, with the app's own folders just before the Microsoft Store's

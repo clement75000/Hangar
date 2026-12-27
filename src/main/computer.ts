@@ -1,5 +1,5 @@
 import { execFile, spawn } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, readlinkSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { promisify } from 'node:util';
@@ -10,7 +10,14 @@ import {
   firewallRemove,
   parsePort,
 } from '../core/firewall.ts';
-import { describeNeeds, parseNeed, TOOLS, type FixKind, type ToolId } from '../core/needs.ts';
+import {
+  describeNeeds,
+  isStoreProgram,
+  parseNeed,
+  TOOLS,
+  type FixKind,
+  type ToolId,
+} from '../core/needs.ts';
 
 const run = promisify(execFile);
 const onWindows = process.platform === 'win32';
@@ -32,12 +39,22 @@ export async function currentPath(): Promise<string> {
   }
 }
 
+/** Node can't look behind a shortcut of the Store, and says that there is no such file. */
+function isProgram(file: string): boolean {
+  if (existsSync(file)) return true;
+  try {
+    return isStoreProgram(readlinkSync(file));
+  } catch {
+    return false;
+  }
+}
+
 function which(program: string, path: string): string | undefined {
   const names = onWindows ? [`${program}.exe`, `${program}.cmd`] : [program];
   for (const folder of path.split(delimiter)) {
     for (const name of names) {
       const file = join(folder, name);
-      if (folder && existsSync(file)) return file;
+      if (folder && isProgram(file)) return file;
     }
   }
   return undefined;

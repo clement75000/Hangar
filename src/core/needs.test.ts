@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { describeNeeds, parseNeed, pathWith, type NeedFacts } from './needs.ts';
+import { describeNeeds, isStoreProgram, parseNeed, pathWith, type NeedFacts } from './needs.ts';
 
 const facts = (change: Partial<NeedFacts> = {}): NeedFacts => ({
   tool: () => undefined,
@@ -12,6 +12,7 @@ const PLUGIN = 'plugin:media@clement75000/Claude-Skills';
 describe('parseNeed', () => {
   it('knows tools, the simulator and plugins, optional or not', () => {
     expect(parseNeed('ffmpeg?')).toEqual({ kind: 'tool', id: 'ffmpeg', optional: true });
+    expect(parseNeed('python?')).toEqual({ kind: 'tool', id: 'python', optional: true });
     expect(parseNeed('msfs')).toEqual({ kind: 'msfs', optional: false });
     expect(parseNeed(PLUGIN)).toMatchObject({ plugin: 'media', marketplace: 'claude-skills' });
   });
@@ -51,6 +52,17 @@ describe('describeNeeds', () => {
     const [installed] = describeNeeds([PLUGIN], facts({ hasPlugin: () => true }));
     expect(installed).toMatchObject({ state: 'ok', fix: undefined });
   });
+});
+
+it('tells the Store’s programs from its stand-in for Python', () => {
+  const store = String.raw`C:\Program Files\WindowsApps`;
+  const installer = `${store}\\Microsoft.DesktopAppInstaller_1.30.319.0_x64__8wekyb3d8bbwe`;
+  expect(isStoreProgram(`${installer}\\winget.exe`)).toBe(true);
+  expect(
+    isStoreProgram(`${store}\\PythonSoftwareFoundation.Python.3.13_qbz5n2kfra8p0\\python3.13.exe`),
+  ).toBe(true);
+  expect(isStoreProgram(`${installer}\\AppInstallerPythonRedirector.exe`)).toBe(false);
+  expect(isStoreProgram(String.raw`D:\gone\python.exe`)).toBe(false);
 });
 
 it('puts the app’s own programs after real ones, before the Store’s placeholders', () => {
