@@ -1,6 +1,6 @@
 # Third-party notices
 
-Hangar is licensed under the [GNU General Public License v3.0](LICENSE) (GPL-3.0-only). Copyright © 2026 clement75000. Parts of it come from [App Installer](https://github.com/clement75000/App-Installer), by the same author under the same licence.
+Hangar is copyright © 2026 clement75000, [all rights reserved](LICENSE). The components below keep their own licences. Parts of it come from [App Installer](https://github.com/clement75000/App-Installer), by the same author.
 
 | Included                               | Licence                        | Notes                                                                               |
 | -------------------------------------- | ------------------------------ | ----------------------------------------------------------------------------------- |
