@@ -5,6 +5,7 @@ import { hasUpdate, initials, send } from './App.tsx';
 import { Changes } from './Changes.tsx';
 import { Confirm } from './Confirm.tsx';
 import { DevicesPart } from './DevicesPart.tsx';
+import { Tabs, type Tab } from './Tabs.tsx';
 
 const megabytes = (bytes: number) => `${(bytes / 1e6).toFixed(0)} MB`;
 const describe = (build: Build) =>
@@ -46,12 +47,50 @@ export function AppPage({
         </p>
       )}
       <Problem app={app} part="top" />
-      {app.pairing && app.installed.current && <DevicesPart app={app} pairing={app.pairing} />}
-      <NeedsPart app={app} />
-      <VersionPart app={app} />
-      <PlacePart app={app} />
+      <Tabs label={app.name} tabs={parts(app)} />
     </>
   );
+}
+
+const countMissing = ({ needs, folders }: AppStatus) =>
+  folders.filter(({ path }) => !path).length +
+  needs.items.filter(({ state }) => state === 'missing').length;
+
+function parts(app: AppStatus): [Tab, ...Tab[]] {
+  const missing = countMissing(app);
+  const problem = (part: AppProblem['part']): Tab['mark'] =>
+    app.error?.part === part ? { text: 'Problem', state: 'bad' } : undefined;
+  const version: Tab = {
+    id: 'version',
+    title: 'Version',
+    mark: problem('version') ?? (hasUpdate(app) ? { text: 'Update', state: 'good' } : undefined),
+    panel: <VersionPart app={app} />,
+  };
+  const place: Tab = {
+    id: 'place',
+    title: 'On this computer',
+    mark: problem('place'),
+    panel: <PlacePart app={app} />,
+  };
+  const needs: Tab = {
+    id: 'needs',
+    title: 'What it needs',
+    mark:
+      problem('needs') ??
+      (missing > 0 ? { text: `${String(missing)} missing`, state: 'bad' } : undefined),
+    panel: <NeedsPart app={app} missing={missing} />,
+  };
+  const rest: [Tab, ...Tab[]] =
+    app.needs.items.length > 0 || app.folders.length > 0
+      ? [needs, version, place]
+      : [version, place];
+  if (!app.pairing || !app.installed.current) return rest;
+  const devices: Tab = {
+    id: 'devices',
+    title: 'Other devices',
+    panel: <DevicesPart app={app} pairing={app.pairing} />,
+  };
+  return [devices, ...rest];
 }
 
 /** What went wrong, shown where the person asked for it. */
@@ -194,18 +233,19 @@ function NextStep({ app }: { app: AppStatus }) {
   );
 }
 
-function NeedsPart({ app }: { app: AppStatus }) {
+function NeedsPart({ app, missing }: { app: AppStatus; missing: number }) {
   const { key, needs, folders } = app;
-  if (needs.items.length === 0 && folders.length === 0) return null;
   const STATES = {
     ok: <span className="good">Ready</span>,
     missing: <span className="bad">Missing</span>,
     optional: <span className="quiet">Optional</span>,
   };
   return (
-    <section className="part">
-      <header>
-        <h2>What it needs</h2>
+    <>
+      <div className="row">
+        <p className="grow quiet" role="status">
+          {missing === 0 && needs.items.length > 0 && 'Nothing is missing.'}
+        </p>
         <button
           type="button"
           className="btn"
@@ -216,7 +256,7 @@ function NeedsPart({ app }: { app: AppStatus }) {
         >
           {needs.checking ? 'Checking' : 'Check again'}
         </button>
-      </header>
+      </div>
       <ul className="items">
         {folders.map(({ id, label, help, path }) => (
           <li key={id}>
@@ -265,7 +305,7 @@ function NeedsPart({ app }: { app: AppStatus }) {
           </li>
         ))}
       </ul>
-    </section>
+    </>
   );
 }
 
@@ -275,77 +315,72 @@ function VersionPart({ app }: { app: AppStatus }) {
   const busy = task.kind !== 'idle';
   const newest = installed.current && latest && !hasUpdate(app) && app.error?.part !== 'version';
   return (
-    <section className="part">
-      <header>
-        <h2>Version</h2>
-        <fieldset disabled={busy} aria-label="Channel">
-          {(['stable', 'dev'] as const).map((value) => (
-            <label key={value} className="pick">
-              <input
-                type="radio"
-                name="channel"
-                checked={channel === value}
-                onChange={() => {
-                  send({ do: 'set-channel', key, channel: value });
-                }}
-              />
-              {value === 'stable' ? 'Stable' : 'Development'}
-            </label>
-          ))}
-        </fieldset>
-      </header>
-      <div className="stack">
-        <dl className="facts">
-          <dt>Installed</dt>
-          <dd>{installed.current ? describe(installed.current) : 'Nothing'}</dd>
-          {!newest && (
-            <>
-              <dt>Newest</dt>
-              <dd>
-                {latest ? describe(latest) : app.unpublished ? 'Nothing published' : 'Not known'}
-              </dd>
-            </>
-          )}
-        </dl>
-        <p role="status" className={newest && !busy ? 'good' : 'quiet'}>
-          {task.kind === 'checking'
-            ? 'Looking on GitHub'
-            : newest && `${latest.version} is the newest.`}
-        </p>
-        {channel === 'dev' && (
-          <p className="quiet">Development is the newest work. It may be broken.</p>
+    <>
+      <fieldset disabled={busy} aria-label="Channel">
+        {(['stable', 'dev'] as const).map((value) => (
+          <label key={value} className="pick">
+            <input
+              type="radio"
+              name="channel"
+              checked={channel === value}
+              onChange={() => {
+                send({ do: 'set-channel', key, channel: value });
+              }}
+            />
+            {value === 'stable' ? 'Stable' : 'Development'}
+          </label>
+        ))}
+      </fieldset>
+      <dl className="facts">
+        <dt>Installed</dt>
+        <dd>{installed.current ? describe(installed.current) : 'Nothing'}</dd>
+        {!newest && (
+          <>
+            <dt>Newest</dt>
+            <dd>
+              {latest ? describe(latest) : app.unpublished ? 'Nothing published' : 'Not known'}
+            </dd>
+          </>
         )}
-        {changelog && <Changes changelog={changelog} />}
-        <div className="row">
+      </dl>
+      <p role="status" className={newest && !busy ? 'good' : 'quiet'}>
+        {task.kind === 'checking'
+          ? 'Looking on GitHub'
+          : newest && `${latest.version} is the newest.`}
+      </p>
+      {channel === 'dev' && (
+        <p className="quiet">Development is the newest work. It may be broken.</p>
+      )}
+      {changelog && <Changes changelog={changelog} />}
+      <div className="row">
+        <button
+          type="button"
+          className="btn"
+          disabled={busy}
+          onClick={() => {
+            send({ do: 'check', key });
+          }}
+        >
+          {task.kind === 'checking' ? 'Checking' : 'Check for updates'}
+        </button>
+        {canGoBack && (
           <button
             type="button"
             className="btn"
             disabled={busy}
             onClick={() => {
-              send({ do: 'check', key });
+              send({ do: 'go-back', key });
             }}
           >
-            {task.kind === 'checking' ? 'Checking' : 'Check for updates'}
+            Go back to {installed.previous?.version}
           </button>
-          {canGoBack && (
-            <button
-              type="button"
-              className="btn"
-              disabled={busy}
-              onClick={() => {
-                send({ do: 'go-back', key });
-              }}
-            >
-              Go back to {installed.previous?.version}
-            </button>
-          )}
-          {canGoBack && run.state !== 'stopped' && (
-            <span className="quiet">Going back restarts {app.name}.</span>
-          )}
-        </div>
-        <Problem app={app} part="version" />
+        )}
+        {canGoBack && run.state !== 'stopped' && (
+          <span className="quiet">Going back restarts {app.name}.</span>
+        )}
       </div>
-    </section>
+      <Problem app={app} part="version" />
+    </>
   );
 }
 
@@ -353,84 +388,79 @@ function PlacePart({ app }: { app: AppStatus }) {
   const { key, place, port, defaultPort } = app;
   const busy = app.task.kind !== 'idle';
   return (
-    <section className="part">
-      <header>
-        <h2>On this computer</h2>
-        <div className="row">
+    <>
+      <dl className="facts">
+        <dt>Repository</dt>
+        <dd>
           <button
             type="button"
-            className="btn"
+            className="link"
             onClick={() => {
-              send({ do: 'show-files', key });
+              send({ do: 'open-web', url: `https://github.com/${app.repo}` });
             }}
           >
-            Show files
+            {app.repo}
           </button>
-          <button
-            type="button"
-            className="btn"
-            onClick={() => {
-              send({ do: 'show-log', key });
-            }}
-          >
-            Show log
-          </button>
-        </div>
-      </header>
-      <div className="stack">
-        <dl className="facts">
-          <dt>Repository</dt>
-          <dd>
+          {app.private === undefined ? '' : app.private ? ' (private)' : ' (public)'}
+        </dd>
+        <dt>Folder</dt>
+        <dd className="path">{place.path}</dd>
+      </dl>
+      <div className="row">
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            send({ do: 'show-files', key });
+          }}
+        >
+          Show files
+        </button>
+        <button
+          type="button"
+          className="btn"
+          onClick={() => {
+            send({ do: 'show-log', key });
+          }}
+        >
+          Show log
+        </button>
+      </div>
+      <details>
+        <summary>Change the folder or the port</summary>
+        <div className="stack">
+          <div className="row">
             <button
               type="button"
-              className="link"
+              className="btn"
+              disabled={busy}
               onClick={() => {
-                send({ do: 'open-web', url: `https://github.com/${app.repo}` });
+                send({ do: 'move', key });
               }}
             >
-              {app.repo}
+              Move to another folder
             </button>
-            {app.private === undefined ? '' : app.private ? ' (private)' : ' (public)'}
-          </dd>
-          <dt>Folder</dt>
-          <dd className="path">{place.path}</dd>
-        </dl>
-        <details>
-          <summary>Change the folder or the port</summary>
-          <div className="stack">
-            <div className="row">
+            {!place.isDefault && (
               <button
                 type="button"
                 className="btn"
                 disabled={busy}
                 onClick={() => {
-                  send({ do: 'move', key });
+                  send({ do: 'move-back', key });
                 }}
               >
-                Move to another folder
+                Move back to Hangar’s folder
               </button>
-              {!place.isDefault && (
-                <button
-                  type="button"
-                  className="btn"
-                  disabled={busy}
-                  onClick={() => {
-                    send({ do: 'move-back', key });
-                  }}
-                >
-                  Move back to Hangar’s folder
-                </button>
-              )}
-            </div>
-            {defaultPort !== undefined && (
-              <PortForm key={port} appKey={key} port={port ?? defaultPort} usual={defaultPort} />
             )}
           </div>
-        </details>
-        <Leave app={app} disabled={busy} />
-        <Problem app={app} part="place" />
-      </div>
-    </section>
+          {defaultPort !== undefined && (
+            <PortForm key={port} appKey={key} port={port ?? defaultPort} usual={defaultPort} />
+          )}
+        </div>
+      </details>
+      <Leave app={app} disabled={busy} />
+      <Problem app={app} part="place" />
+    </>
   );
 }
 

@@ -15,22 +15,19 @@ export function DevicesPart({ app, pairing }: { app: AppStatus; pairing: Pairing
   const address = view?.addresses[0];
 
   return (
-    <section className="part">
-      <header>
-        <h2>Other devices</h2>
-        {view && (
-          <label className="pick">
-            <input
-              type="checkbox"
-              role="switch"
-              checked={view.on}
-              disabled={busy}
-              onChange={change({ action: view.on ? 'off' : 'on' })}
-            />
-            Let paired devices in
-          </label>
-        )}
-      </header>
+    <>
+      {view && (
+        <label className="pick">
+          <input
+            type="checkbox"
+            role="switch"
+            checked={view.on}
+            disabled={busy}
+            onChange={change({ action: view.on ? 'off' : 'on' })}
+          />
+          Let paired devices in
+        </label>
+      )}
 
       {!view && (
         <div className="row">
@@ -138,7 +135,7 @@ export function DevicesPart({ app, pairing }: { app: AppStatus; pairing: Pairing
             ))}
           </ul>
           {view.devices.length > 1 && (
-            <div className="after">
+            <div>
               <Confirm
                 label="Remove all devices"
                 title="Remove all devices?"
@@ -152,7 +149,7 @@ export function DevicesPart({ app, pairing }: { app: AppStatus; pairing: Pairing
           )}
         </>
       )}
-    </section>
+    </>
   );
 }
 

@@ -6,7 +6,8 @@ import { SettingsPage } from './SettingsPage.tsx';
 
 export const send = (command: Command) => void window.hangar.send(command);
 
-type View = 'app' | 'connect' | 'settings';
+/** `token` is the settings, open on GitHub access. */
+type View = 'app' | 'connect' | 'settings' | 'token';
 
 export function App() {
   const [status, setStatus] = useState<HangarStatus>();
@@ -56,7 +57,12 @@ export function App() {
         ))}
         <div className="low">
           <NavButton view="connect" label="Connect a repository" shown={shown} onShow={setView} />
-          <NavButton view="settings" label={settingsNews} shown={shown} onShow={setView} />
+          <NavButton
+            view="settings"
+            label={settingsNews}
+            shown={shown === 'token' ? 'settings' : shown}
+            onShow={setView}
+          />
         </div>
       </nav>
       <main className="bay" key={shown === 'app' ? current?.key : shown}>
@@ -70,7 +76,7 @@ export function App() {
             app={current}
             hasToken={status.token.saved}
             onSettings={() => {
-              setView('settings');
+              setView('token');
             }}
           />
         )}
@@ -81,11 +87,12 @@ export function App() {
               setView('app');
             }}
             onSettings={() => {
-              setView('settings');
+              setView('token');
             }}
           />
         )}
         {shown === 'settings' && <SettingsPage status={status} />}
+        {shown === 'token' && <SettingsPage status={status} first="token" />}
       </main>
     </div>
   );

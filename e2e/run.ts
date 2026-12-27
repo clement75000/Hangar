@@ -79,6 +79,7 @@ try {
     const height = await window.evaluate(() => innerHeight);
     return box !== null && box.y >= 0 && box.y < height;
   };
+  const tab = (name: RegExp) => window.getByRole('tab', { name });
   const text = (words: string | RegExp) => window.getByText(words).first();
 
   step('a public repository never asks for a token');
@@ -128,6 +129,7 @@ try {
   await app.evaluate(({ dialog }, path) => {
     dialog.showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [path] });
   }, flights);
+  await tab(/^What it needs 1 missing/).click();
   await button('Choose: Flights folder').click();
   await text(flights).waitFor();
 
@@ -142,6 +144,7 @@ try {
   assert(!log.includes('key=once'), 'the one-time key is in the log');
 
   step('pair a device with the code shown, then remove it');
+  await tab(/^Other devices/).click();
   await window.getByRole('switch').click();
   await button('Show a pairing code').click();
   const digits = (await window.locator('.digits').innerText()).replaceAll(/\D/g, '');
@@ -154,7 +157,22 @@ try {
   assert.equal(await visit(), 200);
   await text('iPad, Safari').waitFor();
   await shot('6-paired');
+  await tab(/^Other devices/).press('ArrowRight');
+  await window.getByRole('tabpanel', { name: /^What it needs/ }).waitFor();
+  await tab(/^What it needs/).press('End');
+  await window.getByRole('tabpanel', { name: /^On this computer/ }).waitFor();
+  await tab(/^On this computer/).press('ArrowRight');
+  await window.getByRole('tabpanel', { name: /^Other devices/ }).waitFor();
   if (shots) {
+    for (const [name, title] of [
+      ['needs', /^What it needs/],
+      ['version', /^Version/],
+      ['place', /^On this computer/],
+      ['devices', /^Other devices/],
+    ] as const) {
+      await tab(title).click();
+      await shot(`6-tab-${name}`);
+    }
     await window.emulateMedia({ colorScheme: 'dark' });
     await shot('6-dark');
     await app.evaluate(({ BrowserWindow }) => {
@@ -162,6 +180,16 @@ try {
     });
     await pause(300);
     await shot('6-narrow');
+    await app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()[0]?.setSize(620, 480);
+    });
+    await tab(/^What it needs/).click();
+    await pause(300);
+    await shot('6-low');
+    await app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows()[0]?.setSize(620, 820);
+    });
+    await tab(/^Other devices/).click();
     await window.emulateMedia({ colorScheme: 'light' });
   }
   await button('Remove iPad, Safari').click();
@@ -170,6 +198,7 @@ try {
 
   step('update while it runs: it comes back as the new version');
   github.publishUpdate();
+  await tab(/^Version/).click();
   await button('Check for updates').click();
   await button('Update to 1.1.0').waitFor();
   await text('Plan a flight by voice').waitFor();
@@ -220,9 +249,7 @@ try {
   step('a repository replaced by another one is refused');
   github.replaceRepository();
   await button('Check for updates').click();
-  const refused = window
-    .locator('section', { has: window.getByRole('heading', { name: 'Version' }) })
-    .getByRole('alert');
+  const refused = window.getByRole('tabpanel', { name: /^Version/ }).getByRole('alert');
   await refused.waitFor();
   assert.match(await refused.innerText(), /is not the repository you connected/);
   assert(await inSight(refused), 'the error is out of sight');
@@ -230,6 +257,8 @@ try {
 
   step('uninstall, with its data');
   await endWork();
+  await tab(/^On this computer/).click();
+  await tab(/^Version Problem/).waitFor();
   await button('Uninstall').click();
   await window.getByRole('dialog').getByLabel('Also delete its settings and data').check();
   await shot('9-uninstall');
