@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MANIFEST_TEMPLATE } from '../core/template.ts';
 import type { Preview, RepoList } from '../shared/ipc.ts';
 import { MANIFEST_HELP_URL } from '../shared/links.ts';
@@ -17,11 +17,19 @@ export function ConnectPage({
   const [typed, setTyped] = useState('');
   const [preview, setPreview] = useState<Preview>();
   const [looking, setLooking] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  const result = useRef<HTMLDivElement>(null);
   useEffect(() => {
     void window.hangar.repos().then(setList);
   }, [hasToken]);
 
+  // The list below may be long: what was found must be in sight, and next for the keyboard.
+  useEffect(() => {
+    if (preview?.ok) result.current?.focus({ preventScroll: true });
+  }, [preview]);
+
   const look = (repo: string) => {
+    form.current?.scrollIntoView({ block: 'nearest' });
     setLooking(true);
     setPreview(undefined);
     void window.hangar
@@ -38,7 +46,8 @@ export function ConnectPage({
       <h1>Connect a repository</h1>
       <p>Hangar installs the app a repository publishes, private or public.</p>
       <form
-        className="row"
+        ref={form}
+        className="row look"
         onSubmit={(event) => {
           event.preventDefault();
           look(typed);
@@ -59,7 +68,7 @@ export function ConnectPage({
           {looking ? 'Looking' : 'Look at it'}
         </button>
       </form>
-      <div aria-live="polite">
+      <div ref={result} tabIndex={-1} aria-live="polite">
         {preview && (
           <PreviewNote preview={preview} onConnected={onConnected} onSettings={onSettings} />
         )}
@@ -69,6 +78,11 @@ export function ConnectPage({
         <header>
           <h2>Yours</h2>
         </header>
+        {!list && (
+          <p className="quiet" role="status">
+            Reading your repositories
+          </p>
+        )}
         {list && !list.ok && <p className="note wrong">{list.error}</p>}
         {list?.ok && free.length === 0 && (
           <p className="quiet">There is no other repository to show.</p>

@@ -1,8 +1,9 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import type { Build } from '../core/releases.ts';
-import type { AppStatus } from '../shared/ipc.ts';
+import type { AppProblem, AppStatus } from '../shared/ipc.ts';
 import { hasUpdate, initials, send } from './App.tsx';
 import { Changes } from './Changes.tsx';
+import { Confirm } from './Confirm.tsx';
 import { DevicesPart } from './DevicesPart.tsx';
 
 const megabytes = (bytes: number) => `${(bytes / 1e6).toFixed(0)} MB`;
@@ -39,16 +40,27 @@ export function AppPage({
           <p className="say quiet">GitHub shows {app.repo} only to a token that can read it.</p>
         </div>
       )}
-      {(app.error ?? app.run.error) && (
+      {app.run.error && (
         <p className="note wrong" role="alert">
-          {app.error ?? app.run.error}
+          {app.run.error}
         </p>
       )}
+      <Problem app={app} part="top" />
       {app.pairing && app.installed.current && <DevicesPart app={app} pairing={app.pairing} />}
       <NeedsPart app={app} />
       <VersionPart app={app} />
       <PlacePart app={app} />
     </>
+  );
+}
+
+/** What went wrong, shown where the person asked for it. */
+function Problem({ app: { error }, part }: { app: AppStatus; part: AppProblem['part'] }) {
+  if (error?.part !== part) return null;
+  return (
+    <p className="note wrong" role="alert">
+      {error.text}
+    </p>
   );
 }
 
@@ -177,6 +189,7 @@ function NextStep({ app }: { app: AppStatus }) {
       <p className={run.state === 'running' ? 'good' : 'quiet'} role="status">
         {words}
       </p>
+      {update && run.state !== 'stopped' && <p className="quiet">Updating restarts {app.name}.</p>}
     </div>
   );
 }
@@ -248,6 +261,7 @@ function NeedsPart({ app }: { app: AppStatus }) {
                 </button>
               )}
             </div>
+            {app.error?.need === need.id && <Problem app={app} part="needs" />}
           </li>
         ))}
       </ul>
@@ -256,8 +270,10 @@ function NeedsPart({ app }: { app: AppStatus }) {
 }
 
 function VersionPart({ app }: { app: AppStatus }) {
-  const { key, installed, latest, channel, task, changelog } = app;
+  const { key, installed, latest, channel, task, changelog, run } = app;
+  const canGoBack = installed.previous && installed.previous.sha256 !== latest?.sha256;
   const busy = task.kind !== 'idle';
+  const newest = installed.current && latest && !hasUpdate(app) && app.error?.part !== 'version';
   return (
     <section className="part">
       <header>
@@ -282,9 +298,20 @@ function VersionPart({ app }: { app: AppStatus }) {
         <dl className="facts">
           <dt>Installed</dt>
           <dd>{installed.current ? describe(installed.current) : 'Nothing'}</dd>
-          <dt>Newest</dt>
-          <dd>{latest ? describe(latest) : app.unpublished ? 'Nothing published' : 'Not known'}</dd>
+          {!newest && (
+            <>
+              <dt>Newest</dt>
+              <dd>
+                {latest ? describe(latest) : app.unpublished ? 'Nothing published' : 'Not known'}
+              </dd>
+            </>
+          )}
         </dl>
+        <p role="status" className={newest && !busy ? 'good' : 'quiet'}>
+          {task.kind === 'checking'
+            ? 'Looking on GitHub'
+            : newest && `${latest.version} is the newest.`}
+        </p>
         {channel === 'dev' && (
           <p className="quiet">Development is the newest work. It may be broken.</p>
         )}
@@ -300,7 +327,7 @@ function VersionPart({ app }: { app: AppStatus }) {
           >
             {task.kind === 'checking' ? 'Checking' : 'Check for updates'}
           </button>
-          {installed.previous && installed.previous.sha256 !== latest?.sha256 && (
+          {canGoBack && (
             <button
               type="button"
               className="btn"
@@ -309,10 +336,14 @@ function VersionPart({ app }: { app: AppStatus }) {
                 send({ do: 'go-back', key });
               }}
             >
-              Go back to {installed.previous.version}
+              Go back to {installed.previous?.version}
             </button>
           )}
+          {canGoBack && run.state !== 'stopped' && (
+            <span className="quiet">Going back restarts {app.name}.</span>
+          )}
         </div>
+        <Problem app={app} part="version" />
       </div>
     </section>
   );
@@ -397,6 +428,7 @@ function PlacePart({ app }: { app: AppStatus }) {
           </div>
         </details>
         <Leave app={app} disabled={busy} />
+        <Problem app={app} part="place" />
       </div>
     </section>
   );
@@ -436,79 +468,61 @@ function PortForm({ appKey, port, usual }: { appKey: string; port: number; usual
 
 /** Uninstall or disconnect, each behind one question. */
 function Leave({ app, disabled }: { app: AppStatus; disabled: boolean }) {
-  const dialog = useRef<HTMLDialogElement>(null);
-  const [asked, setAsked] = useState<'uninstall' | 'disconnect'>('uninstall');
   const [deleteData, setDeleteData] = useState(false);
-  const ask = (what: 'uninstall' | 'disconnect') => {
-    setAsked(what);
-    setDeleteData(false);
-    dialog.current?.showModal();
+  const common = {
+    disabled,
+    onAsk: () => {
+      setDeleteData(false);
+    },
   };
-  const verb = asked === 'uninstall' ? 'Uninstall' : 'Disconnect';
+  const data = app.keepsData ? (
+    <label className="pick">
+      <input
+        type="checkbox"
+        checked={deleteData}
+        onChange={(event) => {
+          setDeleteData(event.target.checked);
+        }}
+      />
+      Also delete its settings and data
+    </label>
+  ) : (
+    <p>The settings it keeps itself stay, for the next time.</p>
+  );
   return (
     <div className="row">
       {app.installed.current && (
-        <button
-          type="button"
-          className="btn danger"
-          disabled={disabled}
-          onClick={() => {
-            ask('uninstall');
+        <Confirm
+          {...common}
+          label="Uninstall"
+          title={`Uninstall ${app.name}?`}
+          verb="Uninstall"
+          onConfirm={() => {
+            send({ do: 'uninstall', key: app.key, keepData: !deleteData });
           }}
         >
-          Uninstall
-        </button>
+          <p>
+            Its program is removed from this computer. You can install it again. Files you keep in
+            folders you chose stay.
+          </p>
+          {data}
+        </Confirm>
       )}
-      <button
-        type="button"
-        className="btn danger"
-        disabled={disabled}
-        onClick={() => {
-          ask('disconnect');
+      <Confirm
+        {...common}
+        label="Disconnect the repository"
+        title={`Disconnect ${app.name}?`}
+        verb="Disconnect"
+        onConfirm={() => {
+          send({ do: 'disconnect', key: app.key, keepData: !deleteData });
         }}
       >
-        Disconnect the repository
-      </button>
-      <dialog ref={dialog} aria-labelledby="leave-title">
-        <h2 id="leave-title">
-          {verb} {app.name}?
-        </h2>
         <p>
-          {asked === 'uninstall'
-            ? 'Its program is removed from this computer. You can install it again.'
-            : 'Its program is removed, and Hangar forgets the repository. Nothing changes on GitHub.'}{' '}
+          Its program is removed, and Hangar forgets the repository. Nothing changes on GitHub.
           Files you keep in folders you chose stay.
         </p>
-        {app.keepsData ? (
-          <label className="pick">
-            <input
-              type="checkbox"
-              checked={deleteData}
-              onChange={(event) => {
-                setDeleteData(event.target.checked);
-              }}
-            />
-            Also delete its settings and data
-          </label>
-        ) : (
-          <p>The settings it keeps itself stay, for the next time.</p>
-        )}
-        <div className="row">
-          <button
-            type="button"
-            className="btn danger"
-            onClick={() => {
-              dialog.current?.close();
-              send({ do: asked, key: app.key, keepData: !deleteData });
-            }}
-          >
-            {verb}
-          </button>
-          <button type="button" className="btn" autoFocus onClick={() => dialog.current?.close()}>
-            Cancel
-          </button>
-        </div>
-      </dialog>
+        {data}
+      </Confirm>
     </div>
   );
 }

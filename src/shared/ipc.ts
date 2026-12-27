@@ -14,6 +14,14 @@ export type Task =
   | { kind: 'uninstalling' }
   | { kind: 'moving' };
 
+/** What went wrong, and the part of the app's page where the person asked for it. */
+export interface AppProblem {
+  part: 'top' | 'needs' | 'version' | 'place';
+  /** The need it is about, when `part` is `needs`. */
+  need?: string;
+  text: string;
+}
+
 export type RunState = 'stopped' | 'starting' | 'running' | 'stopping';
 
 /** The changes the available build brings or, once up to date, those of the last update. */
@@ -60,7 +68,7 @@ export interface AppStatus {
   place: { path: string; isDefault: boolean };
   /** Whether the app keeps data in the folder Hangar gives it. */
   keepsData: boolean;
-  error: string | undefined;
+  error: AppProblem | undefined;
 }
 
 /** A new version of Hangar itself; `unsupported` when run from its source code. */

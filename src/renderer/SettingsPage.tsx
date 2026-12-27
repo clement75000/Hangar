@@ -3,6 +3,7 @@ import type { HangarStatus, TokenStatus } from '../shared/ipc.ts';
 import { TOKEN_URL } from '../shared/links.ts';
 import { send } from './App.tsx';
 import { Changes } from './Changes.tsx';
+import { Confirm } from './Confirm.tsx';
 
 export function SettingsPage({ status }: { status: HangarStatus }) {
   return (
@@ -70,15 +71,21 @@ function TokenPart({ token }: { token: TokenStatus }) {
           {token.saved ? 'Replace the token' : 'Save the token'}
         </button>
         {token.saved && (
-          <button
-            type="button"
-            className="btn danger"
-            onClick={() => {
+          <Confirm
+            label="Remove it"
+            title="Remove the token?"
+            verb="Remove"
+            onConfirm={() => {
               send({ do: 'set-token', token: null });
             }}
           >
-            Remove it
-          </button>
+            <p>
+              {token.needed
+                ? 'Your apps keep working, but those from private repositories get no more updates. '
+                : 'No repository you connected needs it. '}
+              Hangar can’t show it to you again.
+            </p>
+          </Confirm>
         )}
       </form>
       <details open={!token.saved}>

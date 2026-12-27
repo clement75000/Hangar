@@ -23,7 +23,7 @@ import { appPaths, defaultAppRoot, type AppPaths, type HangarPaths } from '../co
 import { isEmptyFolder, moveAppFolder, sameFolder } from '../core/relocate.ts';
 import type { Channel } from '../core/releases.ts';
 import { connectionSchema, keyOf, type Connection } from '../core/state.ts';
-import type { AppStatus, Changelog, PairingStatus } from '../shared/ipc.ts';
+import type { AppProblem, AppStatus, Changelog, PairingStatus } from '../shared/ipc.ts';
 import { AppProcess } from './app-process.ts';
 import { checkNeeds, closeFirewall, firewallPort, fixNeed, openFirewall } from './computer.ts';
 import { errorText } from './product.ts';
@@ -167,14 +167,15 @@ export class AppController {
   // Builds --------------------------------------------------------------------------------------
 
   check(): Promise<void> {
-    return this.task(async () => {
+    // Without a build, looking again is the main action, at the top of the page.
+    return this.task(this.live.installed.current ? 'version' : 'top', async () => {
       this.update({ task: { kind: 'checking' } });
       await this.readRepository();
     });
   }
 
   install(): Promise<void> {
-    return this.task(async () => {
+    return this.task('top', async () => {
       this.update({ task: { kind: 'checking' } });
       const manifest = await this.readRepository();
       const build = this.live.latest;
@@ -205,7 +206,7 @@ export class AppController {
   }
 
   goBack(): Promise<void> {
-    return this.task(async () => {
+    return this.task('version', async () => {
       this.update({ task: { kind: 'installing' } });
       await this.whileStopped(async () => {
         this.update({ installed: await rollback(this.paths.root) });
@@ -216,7 +217,7 @@ export class AppController {
   }
 
   uninstall(keepData: boolean): Promise<void> {
-    return this.task(async () => {
+    return this.task('place', async () => {
       this.update({ task: { kind: 'uninstalling' } });
       await this.stop();
       this.update({
@@ -473,7 +474,8 @@ export class AppController {
     try {
       await fixNeed(id, item.fix.kind);
     } catch (error) {
-      this.update({ error: `${item.title}: ${errorText(error).slice(0, 500)}` });
+      const text = `${item.title}: ${errorText(error).slice(0, 500)}`;
+      this.update({ error: { part: 'needs', need: id, text } });
     } finally {
       this.updateNeeds({ fixing: undefined });
     }
@@ -511,7 +513,7 @@ export class AppController {
    * person's own files.
    */
   moveTo(chosen: string | undefined): Promise<void> {
-    return this.task(async () => {
+    return this.task('place', async () => {
       const home = defaultAppRoot(this.shared.paths, this.key);
       let target = chosen ?? home;
       if (chosen && !sameFolder(chosen, this.paths.root) && !(await isEmptyFolder(chosen))) {
@@ -540,14 +542,14 @@ export class AppController {
     await this.shared.save(this.connection);
   }
 
-  /** One task at a time; a failure is shown on the app's page. */
-  private async task(work: () => Promise<void>): Promise<void> {
+  /** One task at a time; a failure is shown in its part of the app's page. */
+  private async task(part: AppProblem['part'], work: () => Promise<void>): Promise<void> {
     if (this.live.task.kind !== 'idle') return;
     this.update({ error: undefined });
     try {
       await work();
     } catch (error) {
-      this.update({ error: errorText(error) });
+      this.update({ error: { part, text: errorText(error) } });
     } finally {
       this.update({ task: { kind: 'idle' } });
     }
