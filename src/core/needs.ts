@@ -125,6 +125,13 @@ export function describeNeeds(entries: readonly string[], facts: NeedFacts): Nee
 }
 
 /**
+ * Whether a shortcut of the Microsoft Store leads to a program, such as winget. Windows also comes with one
+ * named python.exe that only opens the Store.
+ */
+export const isStoreProgram = (target: string): boolean =>
+  /\\WindowsApps\\/i.test(target) && !/\\AppInstallerPythonRedirector\.exe$/i.test(target);
+
+/**
  * PATH for an app: the computer's, with the app's own folders just before the Microsoft Store's
  * placeholders. A real Python on the computer comes first, and the Store's fake one never does.
  */
