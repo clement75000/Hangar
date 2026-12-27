@@ -15,7 +15,7 @@
   --edge: #6b767b;
   --ink: #1c2326;
   --quiet: #4b565b;
-  --green: #14683a;
+  --green: #115e33;
   --red: #a3221b;
   --focus: #0b57a4;
   --head: 'Barlow Semi Condensed', 'Segoe UI', sans-serif;
@@ -192,7 +192,7 @@ h3 {
   font: 700 44px/1 var(--head);
   text-align: center;
 }
-.head h1 {
+.bay h1 {
   font-size: 38px;
 }
 .head p {
@@ -358,8 +358,14 @@ h3 {
   min-height: 52px;
   padding: 8px 0;
 }
+.items li > .note {
+  grid-column: 1 / -1;
+}
 .items li + li {
   border-top: 1px solid var(--line);
+}
+.items + .after {
+  margin-top: 14px;
 }
 .items small {
   display: block;
@@ -419,6 +425,9 @@ input[type='number'] {
   background: var(--panel);
   color: inherit;
   font: inherit;
+}
+.look {
+  scroll-margin-top: 28px;
 }
 .grow {
   flex: 1 1 260px;
@@ -498,7 +507,7 @@ dialog .row {
     text-align: center;
     overflow-wrap: anywhere;
   }
-  .head h1 {
+  .bay h1 {
     font-size: 30px;
   }
   .location {
@@ -509,9 +518,6 @@ dialog .row {
   .go {
     margin-left: 28px;
   }
-}
-.bay h1 {
-  font-size: 38px;
 }
 ol {
   margin: 8px 0 0;

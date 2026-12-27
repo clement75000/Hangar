@@ -91,7 +91,7 @@ export function describeNeeds(entries: readonly string[], facts: NeedFacts): Nee
       const fix = !found
         ? ({ kind: 'install', label: 'Install' } as const)
         : need.id === 'claude-code'
-          ? ({ kind: 'sign-in', label: 'Sign in' } as const)
+          ? ({ kind: 'sign-in', label: 'Open to sign in' } as const)
           : undefined;
       return [{ id, title, detail: found ?? why, state: state(found !== undefined), fix }];
     }

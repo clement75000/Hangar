@@ -62,6 +62,10 @@ export async function fakeGitHub() {
   });
   const studio = repo(FIRST_REPOS[1].repoId, 'clement75000/Flight-Studio', false);
   const notes = repo(3, 'clement75000/notes', false);
+  // Enough of them that the last one is far below the window.
+  const others = Array.from({ length: 30 }, (_, i) =>
+    repo(100 + i, `clement75000/other-${String(i)}`, false),
+  );
   const answers = (): Record<string, unknown> => ({
     [`/repos/${APP}`]: repo(state.repoId, APP, true),
     [`/repos/${APP}/contents/hangar.json`]: manifest,
@@ -86,8 +90,8 @@ export async function fakeGitHub() {
       asset: 'flight-studio-*.zip',
     },
     '/repos/clement75000/notes': notes,
-    '/user/repos': [repo(state.repoId, APP, true), studio, notes],
-    '/users/clement75000/repos': [studio, notes],
+    '/user/repos': [repo(state.repoId, APP, true), studio, ...others, notes],
+    '/users/clement75000/repos': [studio, ...others, notes],
   });
   const server = createServer((request, response) => {
     const { pathname } = new URL(request.url ?? '/', 'http://x');

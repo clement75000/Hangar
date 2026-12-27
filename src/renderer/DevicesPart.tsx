@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { AppStatus, PairingStatus } from '../shared/ipc.ts';
 import type { PairingChange } from '../core/pairing.ts';
 import { send } from './App.tsx';
+import { Confirm } from './Confirm.tsx';
 import { QrCode } from './QrCode.tsx';
 
 /** Pairing a tablet or a phone with the running app. */
@@ -137,14 +138,17 @@ export function DevicesPart({ app, pairing }: { app: AppStatus; pairing: Pairing
             ))}
           </ul>
           {view.devices.length > 1 && (
-            <button
-              type="button"
-              className="btn danger"
-              disabled={busy}
-              onClick={change({ action: 'remove', device: 'all' })}
-            >
-              Remove all devices
-            </button>
+            <div className="after">
+              <Confirm
+                label="Remove all devices"
+                title="Remove all devices?"
+                verb="Remove all"
+                disabled={busy}
+                onConfirm={change({ action: 'remove', device: 'all' })}
+              >
+                <p>Each one needs a new code before it can use {app.name} again.</p>
+              </Confirm>
+            </div>
           )}
         </>
       )}

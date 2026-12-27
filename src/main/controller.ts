@@ -232,7 +232,7 @@ export class Hangar {
     await app.uninstall(keepData);
     const { installed, error } = app.getStatus();
     if (installed.current) return; // it could not be removed, and its page says why
-    this.error = error;
+    this.error = error?.text;
     this.apps.delete(key);
     await this.save({
       connections: this.settings.connections.filter(({ repo }) => keyOf(repo) !== key),

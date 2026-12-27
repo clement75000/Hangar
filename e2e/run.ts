@@ -8,7 +8,7 @@ import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { _electron, type Page } from 'playwright-core';
+import { _electron, type Locator, type Page } from 'playwright-core';
 import { fakeGitHub, TOKEN } from './fake-github.ts';
 
 const electron: unknown = createRequire(import.meta.url)('electron');
@@ -74,6 +74,11 @@ try {
     if (!shots) return;
     await window.screenshot({ path: join(shots, `${name}.png`) });
   };
+  const inSight = async (what: Locator) => {
+    const box = await what.boundingBox();
+    const height = await window.evaluate(() => innerHeight);
+    return box !== null && box.y >= 0 && box.y < height;
+  };
   const text = (words: string | RegExp) => window.getByText(words).first();
 
   step('a public repository never asks for a token');
@@ -104,6 +109,7 @@ try {
   await button('Connect a repository').click();
   await button('Look at clement75000/notes').click();
   await text(/has no hangar.json yet/).waitFor();
+  assert(await inSight(text(/has no hangar.json yet/)), 'what was found is out of sight');
   await shot('3-connect');
 
   step('an app without a release says so');
@@ -169,11 +175,14 @@ try {
   await text('Plan a flight by voice').waitFor();
   await shot('7-update');
   await endWork();
+  await text('Updating restarts Sim Pilot.').waitFor();
   await button('Update to 1.1.0').click();
   await until('version 1.1.0 runs', async () => {
     const running = await about().catch(() => null);
     return JSON.stringify(running).includes('1.1.0');
   });
+
+  await text('1.1.0 is the newest.').waitFor();
 
   step('stopping the app leaves its long work alone');
   await button('Open').waitFor();
@@ -211,13 +220,18 @@ try {
   step('a repository replaced by another one is refused');
   github.replaceRepository();
   await button('Check for updates').click();
-  await text(/is not the repository you connected/).waitFor();
+  const refused = window
+    .locator('section', { has: window.getByRole('heading', { name: 'Version' }) })
+    .getByRole('alert');
+  await refused.waitFor();
+  assert.match(await refused.innerText(), /is not the repository you connected/);
+  assert(await inSight(refused), 'the error is out of sight');
   await shot('8-replaced');
 
   step('uninstall, with its data');
   await endWork();
   await button('Uninstall').click();
-  await window.getByLabel('Also delete its settings and data').check();
+  await window.getByRole('dialog').getByLabel('Also delete its settings and data').check();
   await shot('9-uninstall');
   await window.getByRole('dialog').getByRole('button', { name: 'Uninstall' }).click();
   await button('Install').first().waitFor();
@@ -232,6 +246,9 @@ try {
   await button('Settings').click();
   await text(/No token is needed/).waitFor();
   await button('Remove it').click();
+  await window.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+  await button('Remove it').click();
+  await window.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
   await text('Add a token for a private repository').waitFor();
   assert.equal(await window.getByLabel('GitHub token').isVisible(), false);
   await shot('10-no-token-needed');
