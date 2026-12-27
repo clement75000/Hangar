@@ -4,16 +4,46 @@ import { TOKEN_URL } from '../shared/links.ts';
 import { send } from './App.tsx';
 import { Changes } from './Changes.tsx';
 import { Confirm } from './Confirm.tsx';
+import { Tabs } from './Tabs.tsx';
 
-export function SettingsPage({ status }: { status: HangarStatus }) {
+export function SettingsPage({ status, first }: { status: HangarStatus; first?: 'token' }) {
+  const { token, selfUpdate } = status;
+  const refused = token.needed && token.saved && token.rejected;
   return (
-    <div className="stack">
+    <>
       <h1>Settings</h1>
-      <TokenPart token={status.token} />
-      <HangarPart status={status} />
-    </div>
+      <Tabs
+        label="Settings"
+        first={first}
+        tabs={[
+          {
+            id: 'token',
+            title: 'GitHub access',
+            mark: refused
+              ? { text: 'Refused', state: 'bad' }
+              : token.needed && !token.saved
+                ? { text: 'Token needed', state: 'bad' }
+                : undefined,
+            panel: <TokenPart token={token} />,
+          },
+          {
+            id: 'hangar',
+            title: 'Hangar',
+            mark: selfUpdate.error
+              ? { text: 'Problem', state: 'bad' }
+              : isWaiting(status)
+                ? { text: 'Update', state: 'good' }
+                : undefined,
+            panel: <HangarPart status={status} />,
+          },
+        ]}
+      />
+    </>
   );
 }
+
+const isWaiting = ({ selfUpdate: { state } }: HangarStatus) =>
+  state === 'available' || state === 'ready';
 
 function tokenState({ saved, needed, rejected, expires }: TokenStatus) {
   if (!needed) {
@@ -120,8 +150,7 @@ function TokenPart({ token }: { token: TokenStatus }) {
     </>
   );
   return (
-    <section className="part stack">
-      <h2>GitHub access</h2>
+    <>
       {tokenState(token)}
       {token.broad && (
         <p className="note">
@@ -137,7 +166,7 @@ function TokenPart({ token }: { token: TokenStatus }) {
           <div className="stack">{form}</div>
         </details>
       )}
-    </section>
+    </>
   );
 }
 
@@ -155,10 +184,8 @@ function HangarPart({ status }: { status: HangarStatus }) {
       ? `Version ${selfUpdate.version ?? ''} is ready. It installs when you close Hangar.`
       : `Version ${selfUpdate.version ?? ''} is ready to install.`,
   }[selfUpdate.state];
-  const waiting = selfUpdate.state === 'available' || selfUpdate.state === 'ready';
   return (
-    <section className="part stack">
-      <h2>Hangar</h2>
+    <>
       <p role="status">{words}</p>
       {selfUpdate.state === 'downloading' && (
         <progress value={selfUpdate.progress ?? 0} max={1} aria-label={words} />
@@ -166,7 +193,7 @@ function HangarPart({ status }: { status: HangarStatus }) {
       {selfUpdate.error && <p className="note wrong">{selfUpdate.error}</p>}
       {selfUpdate.changelog && <Changes changelog={selfUpdate.changelog} />}
       <div className="row">
-        {waiting && (
+        {isWaiting(status) && (
           <button
             type="button"
             className="btn"
@@ -208,6 +235,6 @@ function HangarPart({ status }: { status: HangarStatus }) {
         />
         Open Hangar when Windows starts
       </label>
-    </section>
+    </>
   );
 }
