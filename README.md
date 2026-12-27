@@ -36,4 +36,4 @@ Work goes to `main` through pull requests. Every merge publishes a release. See 
 
 ## Licence
 
-[GPL-3.0](LICENSE). See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+All rights reserved: the code is public to read, not to copy or reuse. See [LICENSE](LICENSE) and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

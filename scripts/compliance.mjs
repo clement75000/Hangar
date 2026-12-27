@@ -3,7 +3,7 @@
  * Licence compliance checks (see THIRD-PARTY-NOTICES.md).
  *
  *   node scripts/compliance.mjs licenses [--prod]        fail on a dependency licence that is not
- *                                                        GPL-3.0-compatible, or is unknown
+ *                                                        allowed below, or is unknown
  *   node scripts/compliance.mjs report <file> [--prod]   write every dependency's licence text,
  *                                                        to ship next to the built app
  *
@@ -22,7 +22,8 @@ const START = process.cwd();
 process.chdir(ROOT);
 
 /**
- * Licences whose code may be combined with and shipped in a GPL-3.0 program. OFL-1.1 is allowed
+ * Licences whose code may ship in a program that is not open source. The GPL and AGPL are not among
+ * them, and nor is the LGPL: it has conditions of its own for a bundled package. OFL-1.1 is allowed
  * because it only covers fonts, which ship as separate files.
  */
 const ALLOWED = new Set([
@@ -35,15 +36,7 @@ const ALLOWED = new Set([
   'BSL-1.0',
   'CC-BY-4.0',
   'CC0-1.0',
-  'GPL-2.0-or-later',
-  'GPL-3.0',
-  'GPL-3.0-only',
-  'GPL-3.0-or-later',
   'ISC',
-  'LGPL-2.1-or-later',
-  'LGPL-3.0',
-  'LGPL-3.0-only',
-  'LGPL-3.0-or-later',
   'MIT',
   'MIT-0',
   'MPL-2.0',
@@ -115,10 +108,10 @@ function isAllowed(expression) {
 function checkLicenses() {
   const bad = dependencies().filter((dep) => !isAllowed(dep.license));
   if (bad.length > 0) {
-    console.error('Dependencies whose licence is not known to be GPL-3.0-compatible:');
+    console.error('Dependencies whose licence is not known to allow use in Hangar:');
     for (const dep of bad) console.error(`  ${dep.name}@${dep.version}: ${dep.license}`);
     console.error('Replace them, or add the licence to ALLOWED in scripts/compliance.mjs once');
-    console.error('you have checked it is GPL-3.0-compatible.');
+    console.error('you have checked it allows use in a program that is not open source.');
     process.exit(1);
   }
   console.log(`Dependency licences OK${prod ? ' (production)' : ''}.`);
@@ -141,7 +134,7 @@ function writeReport(out) {
   });
   const header =
     'Licences of the third-party packages included in this program.\n' +
-    'See THIRD-PARTY-NOTICES.md for the other components and the project licence (GPL-3.0).\n\n';
+    'See THIRD-PARTY-NOTICES.md for the other components and LICENSE for the terms of Hangar.\n\n';
   writeFileSync(out, header + sections.join('\n'));
   console.log(`Wrote ${String(deps.length)} licences to ${out}.`);
 }

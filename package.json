@@ -1,7 +1,7 @@
 {
   "name": "hangar",
   "private": true,
-  "license": "GPL-3.0-only",
+  "license": "UNLICENSED",
   "description": "Installs, updates and runs the apps of your own GitHub repositories",
   "type": "module",
   "packageManager": "pnpm@12.21.0",
