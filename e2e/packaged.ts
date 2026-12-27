@@ -33,11 +33,17 @@ try {
     args: [`--user-data-dir=${join(root, 'electron')}`],
     env: { ...process.env, LOCALAPPDATA: root },
   });
-  const page = await app.firstWindow();
-  await page.getByRole('heading', { name: 'Sim Pilot' }).waitFor();
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.getByText(/^Version \d/).waitFor();
-  await app.close();
+  try {
+    const page = await app.firstWindow();
+    await page.getByRole('heading', { name: 'Sim Pilot' }).waitFor();
+    // Both names grow when a newer Hangar is out.
+    await page.getByRole('button', { name: /^Settings/ }).click();
+    await page.getByRole('tab', { name: /^Hangar/ }).click();
+    await page.getByText(/^Version \d/).waitFor();
+  } finally {
+    // Left open, it locks the folder deleted below, and that error hides the real one.
+    await app.close();
+  }
   console.log('- it opens');
 
   const target = join(root, 'installed');

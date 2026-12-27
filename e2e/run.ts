@@ -281,6 +281,9 @@ try {
   await text('Add a token for a private repository').waitFor();
   assert.equal(await window.getByLabel('GitHub token').isVisible(), false);
   await shot('10-no-token-needed');
+  await tab(/^Hangar/).click();
+  await text(/^Version \d/).waitFor();
+  await shot('11-hangar');
 
   console.log('All steps passed.');
 } catch (error) {
