@@ -184,8 +184,8 @@ importers:
         specifier: 10.0.1
         version: 10.0.1(eslint@10.17.0(jiti@2.7.0)(supports-color@7.2.0))
       '@fontsource/barlow':
-        specifier: ^5.3.1
-        version: 5.3.1
+        specifier: ^6.0.1
+        version: 6.0.1
       '@fontsource/barlow-semi-condensed':
         specifier: ^6.0.1
         version: 6.0.1
@@ -589,8 +589,8 @@ packages:
   '@fontsource/barlow-semi-condensed@6.0.1':
     resolution: {integrity: sha512-tbW/TEKQV400JHtHOIgYiCDXdItyPAUUfBImF1L2LgCkEgMR5HmhASmTAdqXP+Qrsju3yeP7qA/FZ0T4WqIvBw==}
 
-  '@fontsource/barlow@5.3.1':
-    resolution: {integrity: sha512-DCT5hgbBgsoRyDKOyUfEppybRNfS8VNpyUSt6VhHmkqR1ZcFu4Iq+XJmXY+tnBnnRSDuACs0makE/TT04WMoaA==}
+  '@fontsource/barlow@6.0.1':
+    resolution: {integrity: sha512-R2Ny0DEvXBv+xsdVCIC9AtH9ywYKYxKXc1pVtFNfv/3WfkMsWTIfS7sb1+qGaJYBxSDDvFv9dbnGw9361CJxXg==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -2783,7 +2783,7 @@ snapshots:
 
   '@fontsource/barlow-semi-condensed@6.0.1': {}
 
-  '@fontsource/barlow@5.3.1': {}
+  '@fontsource/barlow@6.0.1': {}
 
   '@humanfs/core@0.19.2':
     dependencies:
